@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.corvex.mobile.BuildConfig
 import com.corvex.mobile.domain.mail.FolderModel
 import com.corvex.mobile.domain.mail.MailModel
 import com.corvex.mobile.ui.common.MailFormatting
@@ -153,6 +154,14 @@ fun HomeScreen(
                                 color = CorvexColors.Faint
                             )
                         }
+                        // Номер сборки под адресом ящика. Единственный способ
+                        // отличить «правка не работает» от «на телефоне старый
+                        // APK»: без этой строки обе ситуации выглядят одинаково.
+                        Text(
+                            text = "сборка ${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CorvexColors.Faint.copy(alpha = 0.7f)
+                        )
                     }
                 },
                 actions = {

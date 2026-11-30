@@ -15,8 +15,11 @@ android {
         applicationId = "com.corvex.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // Номер сборки растёт с каждой правкой, которую пользователь ставит
+        // на телефон. Без этого «ничего не поменялось» невозможно проверить:
+        // старый APK и несработавшая правка выглядят одинаково.
+        versionCode = 8
+        versionName = "0.1.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
