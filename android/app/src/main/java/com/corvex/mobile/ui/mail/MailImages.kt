@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,15 +73,25 @@ fun MailImage(
 
     val decoded = bitmap
     when {
-        decoded != null -> Image(
-            bitmap = decoded.asImageBitmap(),
-            contentDescription = null,
-            modifier = modifier
-                .fillMaxWidth()
-                .aspectRatio(decoded.width.toFloat() / decoded.height.toFloat()),
-            // Fit, а не Fill: логотип не должен растягиваться в полосу.
-            contentScale = ContentScale.Fit
-        )
+        decoded != null -> {
+            // Мелкая картинка (логотип, иконка) не должна занимать всю
+            // ширину: растянутый логотип и выглядел как «съехавшая» вёрстка.
+            // Крупная — во всю ширину, с сохранением пропорций.
+            val isSmall = decoded.width <= SMALL_MAX_SIDE && decoded.height <= SMALL_MAX_SIDE
+            Image(
+                bitmap = decoded.asImageBitmap(),
+                contentDescription = null,
+                modifier = if (isSmall) {
+                    modifier.heightIn(max = 64.dp)
+                } else {
+                    modifier
+                        .fillMaxWidth()
+                        .aspectRatio(decoded.width.toFloat() / decoded.height.toFloat())
+                },
+                // Fit, а не Fill: логотип не должен растягиваться в полосу.
+                contentScale = ContentScale.Fit
+            )
+        }
         failed -> Placeholder(
             text = "Картинка не загрузилась",
             modifier = modifier,
@@ -170,3 +181,6 @@ internal object HtmlImages {
         // cid: и data: — встроенные картинки, их грузить не нужно и нечем.
         .distinct()
 }
+
+/** Совпадает с порогом в загрузчике: до 200 px по стороне — мелкая картинка. */
+private const val SMALL_MAX_SIDE = 200

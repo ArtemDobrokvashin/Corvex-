@@ -9,6 +9,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.Arrangement
@@ -126,9 +128,18 @@ fun ComposeScreen(
 
     Scaffold(
         containerColor = CorvexColors.Surface,
-        // Без ime для contentWindowInsets тело письма уходит под клавиатуру:
-        // человек печатает и не видит, что написал. Здесь именно `ime`.
-        contentWindowInsets = WindowInsets.safeDrawing,
+        // Клавиатуру из безопасных инсетов ИСКЛЮЧАЕМ — здесь была ошибка.
+        //
+        // `WindowInsets.safeDrawing` включает в себя ime. Scaffold забирал
+        // этот инсет себе, а нижняя панель (`imePadding()` на контенте)
+        // оставалась без него: клавиатура открывалась ПОВЕРХ панели с
+        // «жирный/курсив/скрепка», и её не было видно.
+        //
+        // Теперь Scaffold отвечает только за строку статуса и горизонтальные
+        // вырезы, а клавиатуру сдвигает `imePadding()` на самом контенте.
+        contentWindowInsets = WindowInsets.safeDrawing.only(
+            WindowInsetsSides.Horizontal + WindowInsetsSides.Top
+        ),
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
