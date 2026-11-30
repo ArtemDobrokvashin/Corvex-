@@ -78,14 +78,18 @@ fun MailImage(
             // ширину: растянутый логотип и выглядел как «съехавшая» вёрстка.
             // Крупная — во всю ширину, с сохранением пропорций.
             val isSmall = decoded.width <= SMALL_MAX_SIDE && decoded.height <= SMALL_MAX_SIDE
+            // Предел высоты для крупной картинки обязателен: без него фото
+            // 3000×4000 растягивалось на несколько экранов — ровно то, на что
+            // жаловался человек («картинки огромные»).
             Image(
                 bitmap = decoded.asImageBitmap(),
                 contentDescription = null,
                 modifier = if (isSmall) {
-                    modifier.heightIn(max = 64.dp)
+                    modifier.heightIn(max = 56.dp)
                 } else {
                     modifier
                         .fillMaxWidth()
+                        .heightIn(max = 260.dp)
                         .aspectRatio(decoded.width.toFloat() / decoded.height.toFloat())
                 },
                 // Fit, а не Fill: логотип не должен растягиваться в полосу.
