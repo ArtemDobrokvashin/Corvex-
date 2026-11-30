@@ -103,16 +103,25 @@ class ImapMailService @Inject constructor(
     /**
      * Перечислить вложения письма: только метаданные, без содержимого.
      *
-     * Вложениями считаются части с именем файла. Части `inline` (картинки,
-     * вставленные в вёрстку) тоже попадают сюда: иначе в письме с логотипом
-     * в подписи «вложений нет», хотя файл в письме есть и его можно
-     * сохранить. Мелкие картинки меньше 1 КБ пропускаем — это пиксели-трекеры
-     * и разделители, показывать их как файлы бессмысленно.
+     * Вложениями считаются части с именем файла, **кроме** `inline`.
+     * Изменение важное: в HTML-рассылках каждая картинка приходит частью
+     * `multipart/related` с `Content-Disposition: inline` и своим именем.
+     * Раньше они попадали в список файлов, и под письмом появлялся блок
+     * «Вложения» на десятки строк — его и было видно как пустоту внизу.
+     *
+     * Картинки из письма и так показывает WebView; сохранять их как файлы
+     * человеку некуда. Настоящие вложения (`attachment` или без
+     * `Content-Disposition`) остаются.
+     *
+     * Мелкие картинки меньше 1 КБ тоже пропускаем — это пиксели-трекеры.
      */
     private fun attachmentsOf(part: Part, depth: Int = 0, sink: MutableList<MailAttachment> = mutableListOf()): List<MailAttachment> {
         if (depth > 4) return sink
         val name = runCatching { part.fileName }.getOrNull()
-        if (!name.isNullOrBlank()) {
+        // Имя без настоящего файла (inline-картинка из multipart/related) —
+        // не вложение: сохранять её некуда. Раньше такие части попадали в
+        // блок «Вложения», и внизу письма оставалась длинная пустота.
+        if (!name.isNullOrBlank() && isRealAttachmentFile(part)) {
             val decoded = decodeText(name) ?: name
             val size = runCatching { part.size }.getOrDefault(0)
             val type = runCatching { part.contentType }.getOrNull().orEmpty()
@@ -190,6 +199,26 @@ class ImapMailService @Inject constructor(
      * 25 писем с полными телами и вложениями — это секунды ожидания на каждом
      * обновлении.
      */
+    /**
+     * Сколько в письме «вложений», у которых нет ни имени, ни настоящего
+     * файла.
+     *
+     * В HTML-рассылках почти каждая картинка приходит отдельной частью
+     * `multipart/related` без `Content-Disposition` и без имени файла.
+     * `attachmentsOf` считает такие части вложениями — и в письме появлялся
+     * блок «Вложения» на десятки пустых строк, который человек видел как
+     * пустоту внизу. Имя и размер — единственный признак настоящего файла.
+     */
+    private fun isRealAttachmentFile(part: Part): Boolean {
+        // `inline` — картинка внутри письма (multipart/related), а не файл,
+        // который человек выбирал прикрепить. Сохранять её некуда, и в
+        // списке вложений она только мешает.
+        val disposition = runCatching {
+            part.getHeader("Content-Disposition")?.firstOrNull()
+        }.getOrNull().orEmpty()
+        return !disposition.contains("inline", ignoreCase = true)
+    }
+
     suspend fun fetchBody(folderName: String, uid: Long): Result<MailBody> =
         withContext(Dispatchers.IO) {
             runCatching {
