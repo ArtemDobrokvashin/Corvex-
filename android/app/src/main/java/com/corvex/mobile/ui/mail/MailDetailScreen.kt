@@ -15,17 +15,13 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.corvex.mobile.data.imap.MailAttachment
-import com.corvex.mobile.data.mail.MailImageLoader
 import com.corvex.mobile.domain.mail.MailModel
 import com.corvex.mobile.ui.common.GmailPillButton
 import com.corvex.mobile.ui.common.GmailPillOutlinedButton
@@ -61,7 +57,6 @@ fun MailDetailScreen(
     attachments: List<MailAttachment> = emptyList(),
     downloadingAttachment: String? = null,
     onDownloadAttachment: (MailAttachment) -> Unit = {},
-    imageLoader: MailImageLoader? = null,
     imagesAllowed: Boolean = false,
     onShowImages: () -> Unit = {}
 ) {
@@ -163,23 +158,18 @@ fun MailDetailScreen(
                     )
                 }
                 bodyHtml != null -> {
-                    val context = LocalContext.current
-                    HtmlMailBody(
+                    // HTML показывается в WebView, запертом в песочницу:
+                    // JavaScript выключен, файлы и куки недоступны, сеть
+                    // заблокирована, пока человек не разрешил картинки.
+                    // Подробности и обоснование — в SafeMailWebView.
+                    SafeMailWebView(
                         html = bodyHtml,
-                        imageLoader = imageLoader,
-                        imagesAllowed = imagesAllowed,
-                        onShowImages = onShowImages,
-                        onLinkClick = { url ->
-                            // Наружу — как в Gmail: по нажатию на ссылку.
-                            // Ошибку глушим: кривой URL в письме не повод
-                            // показывать диалог об ошибке.
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                )
-                            }
-                        }
+                        imagesAllowed = imagesAllowed
                     )
+                    if (!imagesAllowed && MailHtml.hasRemoteImages(bodyHtml)) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        ShowImagesBanner(onShow = onShowImages)
+                    }
                 }
                 else -> Text(
                     text = bodyText.ifBlank { mail.snippet }.ifBlank { "(пустое письмо)" },

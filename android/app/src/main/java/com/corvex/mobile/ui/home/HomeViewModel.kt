@@ -8,7 +8,6 @@ import com.corvex.mobile.data.imap.OutgoingAttachment
 import com.corvex.mobile.data.imap.OutgoingMail
 import com.corvex.mobile.data.imap.SmtpMailService
 import com.corvex.mobile.data.local.AttachmentStore
-import com.corvex.mobile.data.mail.MailImageLoader
 import com.corvex.mobile.data.repository.MailRepository
 import com.corvex.mobile.data.security.TokenStore
 import com.corvex.mobile.domain.mail.AccountType
@@ -86,8 +85,7 @@ class HomeViewModel @Inject constructor(
     private val imapMailService: ImapMailService,
     private val smtpMailService: SmtpMailService,
     private val attachmentStore: AttachmentStore,
-    private val mailRepository: MailRepository,
-    private val imageLoader: MailImageLoader
+    private val mailRepository: MailRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -222,15 +220,6 @@ class HomeViewModel @Inject constructor(
             }
         }
     }
-
-    /**
-     * Загрузчик картинок для экрана письма.
-     *
-     * Отдаём из ViewModel, а не тянем в Composable через Hilt: экран письма —
-     * обычная функция, и лишняя зависимость от DI-графа в UI-слое тут ни к
-     * чему.
-     */
-    fun images(): MailImageLoader = imageLoader
 
     /**
      * Показать картинки в открытом письме.
