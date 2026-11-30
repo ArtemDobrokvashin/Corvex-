@@ -16,9 +16,20 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.Corvex">
+        <!--
+            windowSoftInputMode="adjustResize" — БЕЗ НЕГО imePadding() не
+            работает на Android 15.
+
+            По умолчанию окно в режиме adjustPan: система сдвигает окно
+            целиком, а WindowInsets.ime остаётся нулевым. Compose честно
+            прибавляет ноль, и панель «жирный/курсив/скрепка» остаётся под
+            клавиатурой — ровно то, что видно на скриншотах. Это не
+            особенность Compose, это режим окна.
+        -->
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

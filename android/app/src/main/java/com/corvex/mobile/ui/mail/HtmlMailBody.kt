@@ -68,98 +68,207 @@ fun HtmlMailBody(
     imagesAllowed: Boolean = false,
     onShowImages: () -> Unit = {}
 ) {
-    val annotated = remember(html) { HtmlToAnnotated.parse(html) }
-    val imageUrls = remember(html) { if (imageLoader != null) HtmlImages.urls(HtmlSanitizer.clean(html)) else emptyList() }
+    val parts = remember(html) { HtmlDocument.parse(HtmlSanitizer.clean(html)) }
+    val fullText = remember(html) { HtmlToAnnotated.parse(html) }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        // Картинки идут перед текстом: в письмах-рассылках они и есть
-        // основное содержимое, а текст служит подписью.
+        // Картинка встаёт ТАМ, ГДЕ ОНА В ПИСЬМЕ, а не кучей вверху.
         //
-        // Почему «крупные отдельно, мелкие в строку». HtmlCompat не отдаёт
-        // картинки как блоки — в AnnotatedString их нет вовсе, поэтому
-        // логотип и баннер из письма Ozon лежали друг под другом на всю
-        // ширину. Логотип — это картинка с широкими полями внутри и
-        // маленьким логотипом посередине: растянутый на весь экран, он и
-        // выглядел как «съехавшая разметка».
+        // Раньше все картинки рисовались перед текстом. Для письма
+        // «логотип — баннер — логотип» получалось: три картинки подряд
+        // сверху, потом весь текст. Разметка «ехала» именно из-за этого.
         //
-        // Крупные (баннеры) остаются во всю ширину, мелкие (логотипы,
-        // иконки) идут строкой в натуральную величину — так письмо читается
-        // ближе к замыслу отправителя.
-        if (imageUrls.isNotEmpty() && imageLoader != null) {
-            if (!imagesAllowed) {
-                ShowImagesBanner(onShow = onShowImages)
-            } else {
-                // Размеры картинок узнаём заранее, иначе классификация
-                // происходит по пустому кэшу и все картинки попадают в
-                // «крупные» — ровно то, что и было на экране.
-                val sizes = remember(imageUrls) { mutableStateMapOf<String, Boolean>() }
-                LaunchedEffect(imageUrls) {
-                    imageUrls.forEach { url ->
-                        if (sizes[url] == null) sizes[url] = imageLoader.prefetch(url)
+        // Теперь документ разбит на блоки, и каждый рисуется на своём месте.
+        if (imageLoader != null && parts.hasImages && !imagesAllowed) {
+            ShowImagesBanner(onShow = onShowImages)
+        }
+
+        parts.blocks.forEach { block ->
+            when (block) {
+                is HtmlPart.Images ->
+                    if (imagesAllowed && imageLoader != null) {
+                        ImageFlow(urls = block.urls, loader = imageLoader)
                     }
-                }
-                val small = imageUrls.filter { sizes[it] == true }
-                val large = imageUrls.filter { sizes[it] != true }
-                if (large.isNotEmpty()) {
-                    large.forEach { url ->
-                        MailImage(
-                            url = url,
-                            loader = imageLoader,
-                            allowed = true,
-                            modifier = Modifier.padding(bottom = 10.dp)
-                        )
-                    }
-                }
-                if (small.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.padding(bottom = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        small.forEach { url ->
-                            MailImage(
-                                url = url,
-                                loader = imageLoader,
-                                allowed = true,
-                                modifier = Modifier.heightIn(max = 64.dp)
-                            )
-                        }
-                    }
-                }
+                is HtmlPart.Text ->
+                    HtmlText(html = block.html, onLinkClick = onLinkClick)
             }
         }
 
-        if (annotated.text.isBlank()) {
-            // Если картинки уже показаны, пустая строка под ними не нужна —
-            // это выглядит как обрыв письма.
-            if (imageUrls.isEmpty()) {
-                Text(
-                    text = "(письмо без текста — только картинки или вёрстка)",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = CorvexColors.Faint
+        // Разбор не узнал ни одного блока: рисуем весь текст одним куском,
+        // чтобы письмо не исчезло целиком.
+        if (parts.blocks.isEmpty()) {
+            if (fullText.text.isBlank()) {
+                if (!parts.hasImages) {
+                    Text(
+                        text = "(письмо без текста — только картинки или вёрстка)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = CorvexColors.Faint
+                    )
+                }
+            } else {
+                HtmlText(html = html, onLinkClick = onLinkClick)
+            }
+        }
+    }
+}
+
+/** Текстовый кусок письма с кликабельными ссылками. */
+@Composable
+private fun HtmlText(html: String, onLinkClick: (String) -> Unit) {
+    val text = remember(html) { HtmlToAnnotated.parse(html) }
+    if (text.text.isBlank()) return
+    ClickableText(
+        text = text,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp),
+        style = TextStyle(
+            fontSize = 14.sp,
+            lineHeight = 22.sp,
+            color = CorvexColors.InkSoft
+        ),
+        onClick = { offset ->
+            // URLSpan из HtmlCompat: берём ссылку по позиции нажатия.
+            text.getStringAnnotations(TAG_URL, offset, offset)
+                .firstOrNull()
+                ?.let { onLinkClick(it.item) }
+        }
+    )
+}
+
+/**
+ * Картинки одного блока.
+ *
+ * Размеры узнаём заранее: без этого нельзя решить, логотип это или баннер,
+ * и логотип растягивался на весь экран.
+ *
+ * Правило: картинка не шире экрана и не выше 260 dp. Логотип (мелкий) —
+ * в натуральную величину и в одну строку с соседями. Баннер — во всю ширину,
+ * но с пределами, иначе картинка 3000×4000 занимает несколько экранов.
+ */
+@Composable
+private fun ImageFlow(urls: List<String>, loader: MailImageLoader) {
+    val dims = remember(urls) { mutableStateMapOf<String, Pair<Int, Int>?>() }
+    LaunchedEffect(urls) {
+        urls.forEach { url ->
+            if (dims[url] == null) dims[url] = loader.dimensions(url)
+        }
+    }
+    val small = urls.filter { (dims[it]?.let { d -> d.first <= SMALL_MAX_SIDE && d.second <= SMALL_MAX_SIDE }) == true }
+    val large = urls - small.toSet()
+
+    large.forEach { url ->
+        MailImage(
+            url = url,
+            loader = loader,
+            allowed = true,
+            modifier = Modifier.padding(bottom = 10.dp)
+        )
+    }
+    if (small.isNotEmpty()) {
+        Row(
+            modifier = Modifier.padding(bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            small.forEach { url ->
+                MailImage(
+                    url = url,
+                    loader = loader,
+                    allowed = true,
+                    modifier = Modifier.heightIn(max = 56.dp)
                 )
             }
-            return@Column
         }
-        ClickableText(
-            text = annotated,
-            modifier = Modifier.fillMaxWidth(),
-            style = TextStyle(
-                fontSize = 14.sp,
-                lineHeight = 22.sp,
-                color = CorvexColors.InkSoft
-            ),
-            onClick = { offset ->
-                // URLSpan из HtmlCompat: берём ссылку по позиции нажатия.
-                annotated.getStringAnnotations(TAG_URL, offset, offset)
-                    .firstOrNull()
-                    ?.let { onLinkClick(it.item) }
-            }
-        )
     }
 }
 
 internal const val TAG_URL = "URL"
+
+/** Мелкая картинка: до 200 px по стороне — логотип или иконка. */
+private const val SMALL_MAX_SIDE = 200
+
+/** Блок письма: картинки, стоящие подряд, и текст между ними. */
+internal sealed interface HtmlPart {
+    data class Text(val html: String) : HtmlPart
+    data class Images(val urls: List<String>) : HtmlPart
+}
+
+/**
+ * Разбор письма на блоки «текст / картинки».
+ *
+ * Зачем: `HtmlCompat` не умеет картинки вообще — ни в тексте, ни как блоки.
+ * Поэтому мы сами режем письмо по тегам `<img>`: текст до картинки, сама
+ * картинка, текст после. Так порядок содержимого сохраняется, и письмо
+ * «логотип — баннер — текст» выглядит как письмо, а не как галерея сверху и
+ * текст снизу.
+ *
+ * Подряд идущие картинки (между ними только пробелы и `<br>`) собираются в
+ * один блок: так логотип и иконки встают в строку, а не столбиком.
+ */
+internal object HtmlDocument {
+
+    private val img = Regex("""(?is)<img\b[^>]*>""")
+    private val src = Regex("""(?is)src\s*=\s*["']([^"']+)["']""")
+
+    fun parse(html: String): Parsed {
+        val blocks = mutableListOf<HtmlPart>()
+        val pendingImages = mutableListOf<String>()
+        // Текст перед картинкой, которую мы не показываем (cid:/data:):
+        // его нельзя потерять, поэтому он переносится к следующему блоку.
+        var carry = ""
+        var cursor = 0
+
+        fun flushImages() {
+            if (pendingImages.isNotEmpty()) {
+                blocks += HtmlPart.Images(pendingImages.toList())
+                pendingImages.clear()
+            }
+        }
+
+        fun addText(raw: String) {
+            // Пустой текст или состоящий из одних <br> и пробелов дал бы
+            // дырку в письме — это ещё одна причина «разметка едет».
+            if (raw.replace(Regex("""(?is)<br\s*/?>|&nbsp;|\s"""), "").isNotEmpty()) {
+                blocks += HtmlPart.Text(raw)
+            }
+        }
+
+        img.findAll(html).forEach { match ->
+            val between = carry + html.substring(cursor, match.range.first)
+            val url = src.find(match.value)?.groupValues?.get(1)?.trim()
+            val remote = url != null && (url.startsWith("http://") || url.startsWith("https://"))
+
+            if (!remote) {
+                // Встроенная картинка: показать нечем, но текст перед ней
+                // сохраняем и продолжаем разбор со следующего тега.
+                carry = between
+                cursor = match.range.last + 1
+                return@forEach
+            }
+
+            carry = ""
+            // Между картинками только пробелы и <br> — значит они стоят
+            // рядом (логотип и иконки) и должны идти в одну строку.
+            val onlySpacing = between.replace(Regex("""(?is)<br\s*/?>|&nbsp;"""), " ").isBlank()
+            if (!onlySpacing) {
+                flushImages()
+                addText(between)
+            }
+            pendingImages += url
+            cursor = match.range.last + 1
+        }
+
+        flushImages()
+        addText(carry + html.substring(cursor))
+
+        return Parsed(blocks, hasImages = blocks.any { it is HtmlPart.Images })
+    }
+
+    data class Parsed(val blocks: List<HtmlPart>, val hasImages: Boolean)
+}
+
+
 
 /**
  * HTML → AnnotatedString.

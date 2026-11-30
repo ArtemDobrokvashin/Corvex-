@@ -60,6 +60,22 @@ class MailImageLoader @Inject constructor() {
     }
 
     /**
+     * Размеры картинки в пикселях.
+     *
+     * Нужны, чтобы отличить логотип от баннера. Читаются из заголовка файла,
+     * без полного декодирования: картинка 3000×4000 не должна занимать
+     * десятки мегабайт памяти только ради двух чисел.
+     */
+    suspend fun dimensions(url: String): Pair<Int, Int>? {
+        val bytes = cached(url) ?: load(url).getOrNull() ?: return null
+        return runCatching {
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            if (bounds.outWidth > 0 && bounds.outHeight > 0) bounds.outWidth to bounds.outHeight else null
+        }.getOrNull()
+    }
+
+    /**
      * Узнать размеры заранее.
      *
      * Нужно вызывающему коду, чтобы решить, показывать картинку строкой или
