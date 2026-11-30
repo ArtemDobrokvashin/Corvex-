@@ -115,7 +115,6 @@ fun HomeScreen(
             attachments = state.openedAttachments,
             downloadingAttachment = state.downloadingAttachment,
             onDownloadAttachment = viewModel::downloadAttachment,
-            imageLoader = viewModel.images(),
             imagesAllowed = state.imagesAllowed,
             onShowImages = viewModel::showImages
         )
