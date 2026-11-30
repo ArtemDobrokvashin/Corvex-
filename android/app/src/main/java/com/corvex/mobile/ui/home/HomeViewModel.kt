@@ -213,6 +213,11 @@ class HomeViewModel @Inject constructor(
                         openedMessageId = body.messageId
                     )
                 }
+                // Открытие письма = прочитано. Раньше здесь ставился только
+                // локальный флаг, а на сервере письмо оставалось NEW: при
+                // следующей загрузке список снова показывал его непрочитанным,
+                // и так до бесконечности.
+                markSeen(mail)
             }.onFailure { err ->
                 _uiState.update {
                     it.copy(openedBodyError = err.message ?: "Не удалось загрузить письмо")
@@ -233,6 +238,22 @@ class HomeViewModel @Inject constructor(
     }
 
     /** Прочитано / непрочитано. Список обновляется сразу, сервер — следом. */
+    /**
+     * Пометить прочитанным и на сервере.
+     *
+     * Ошибку не показываем баннером: письмо уже открыто перед человеком, и
+     * «не удалось отметить» поверх текста было бы шумом. Откатываем только
+     * локальную отметку, чтобы список не врал.
+     */
+    private fun markSeen(mail: MailModel) {
+        if (mail.isRead) return
+        patchMail(mail.id) { it.copy(isRead = true) }
+        viewModelScope.launch {
+            imapMailService.setFlag(mail.folderId, mail.uid, Flag.SEEN, true)
+                .onFailure { patchMail(mail.id) { it.copy(isRead = false) } }
+        }
+    }
+
     fun toggleRead(mail: MailModel) {
         val target = !mail.isRead
         patchMail(mail.id) { it.copy(isRead = target) }

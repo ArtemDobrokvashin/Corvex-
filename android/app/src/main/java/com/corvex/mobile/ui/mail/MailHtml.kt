@@ -46,7 +46,10 @@ internal object MailHtml {
             append("<meta charset=\"utf-8\">")
             // Ширина = ширина экрана. Без этого WebView считает себя
             // десктопным браузером и рисует письмо шириной 980 px.
-            append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no\">")
+            // Без `maximum-scale` и `user-scalable=no`: эти два параметра
+            // запрещают щипок, а письма с фиксированной шириной без зума не
+            // прочитать.
+            append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">")
             append("<meta http-equiv=\"Content-Security-Policy\" content=\"")
             append(
                 if (allowImages) {
@@ -119,8 +122,11 @@ internal object MailHtml {
         }
         body { padding: 0 2px; }
         img { max-width: 100% !important; height: auto !important; }
+        /* Таблицы не ломаем до нечитаемости: письмо, свёрстанное под 600 px,
+           на экране 360 px иначе режется справа. Разрешаем перенос внутри
+           ячеек и сжимаем таблицу по ширине экрана. Остальное доводит зум. */
         table { max-width: 100% !important; }
-        td, th { max-width: 100% !important; }
+        td, th { max-width: 100% !important; word-break: break-word; }
         pre { white-space: pre-wrap; }
         a { color: #2f6fed; }
     """.trimIndent()

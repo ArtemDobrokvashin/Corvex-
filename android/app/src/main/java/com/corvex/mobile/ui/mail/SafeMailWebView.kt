@@ -74,6 +74,17 @@ fun SafeMailWebView(
                 setBackgroundColor(Color.TRANSPARENT)
 
                 settings.apply {
+                    // Щипок и двойной тап увеличивают письмо. Часть рассылок
+                    // не адаптирована под телефон: там фиксированная ширина
+                    // 600-700 px, и без зума человек видел обрезанные строки,
+                    // которые не мог ни прочитать, ни приблизить.
+                    supportZoom()
+                    builtInZoomControls = true
+                    // Плюс/минус поверх письма не нужны: масштаб меняется
+                    // пальцами, а кнопки закрывали текст.
+                    displayZoomControls = false
+                    setSupportZoom(true)
+
                     javaScriptEnabled = false
                     javaScriptCanOpenWindowsAutomatically = false
                     allowFileAccess = false
@@ -82,8 +93,6 @@ fun SafeMailWebView(
                     domStorageEnabled = false
                     databaseEnabled = false
                     setGeolocationEnabled(false)
-                    builtInZoomControls = false
-                    displayZoomControls = false
                     loadWithOverviewMode = false
                     useWideViewPort = true
                     // Картинки не грузятся, пока человек не нажал кнопку.
