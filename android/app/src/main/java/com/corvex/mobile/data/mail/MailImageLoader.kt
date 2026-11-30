@@ -47,6 +47,42 @@ class MailImageLoader @Inject constructor() {
     fun cached(url: String): ByteArray? = cache.get(url)
 
     /**
+     * Мелкая картинка — логотип, иконка, разделитель.
+     *
+     * Решение принимается по размерам в байтах изображения, а не по
+     * эвристике «логотип сверху»: PNG-логотип с прозрачными полями весит
+     * мало, а баннер — много, и совпадение почти всегда. Если размеры ещё не
+     * прочитаны, картинка считается крупной: письмо с баннером важнее.
+     */
+    fun isSmall(url: String): Boolean {
+        val bytes = cached(url) ?: return false
+        return isSmallBytes(bytes)
+    }
+
+    /**
+     * Узнать размеры заранее.
+     *
+     * Нужно вызывающему коду, чтобы решить, показывать картинку строкой или
+     * во всю ширину. Возвращает `false`, если картинку взять не удалось, —
+     * тогда она пойдёт как крупная.
+     */
+    suspend fun prefetch(url: String): Boolean {
+        val bytes = cached(url) ?: load(url).getOrNull() ?: return false
+        return isSmallBytes(bytes)
+    }
+
+    /** Разбор заголовка PNG/JPEG без полного декодирования. */
+    private fun isSmallBytes(bytes: ByteArray): Boolean {
+        return try {
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            bounds.outWidth in 1..SMALL_MAX_SIDE && bounds.outHeight in 1..SMALL_MAX_SIDE
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /**
      * Скачать картинку.
      *
      * Ограничение размера — не паранойя: письмо может содержать картинку на
@@ -81,5 +117,8 @@ class MailImageLoader @Inject constructor() {
 
     private companion object {
         const val MAX_BYTES = 2L * 1024 * 1024
+
+        /** До 200 px по стороне — логотип или иконка, а не баннер. */
+        const val SMALL_MAX_SIDE = 200
     }
 }

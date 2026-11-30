@@ -7,14 +7,20 @@ import android.text.style.RelativeSizeSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
 import android.text.style.UnderlineSpan
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -63,33 +69,76 @@ fun HtmlMailBody(
     onShowImages: () -> Unit = {}
 ) {
     val annotated = remember(html) { HtmlToAnnotated.parse(html) }
-    val imageUrls = remember(html) { if (imageLoader != null) HtmlImages.urls(html) else emptyList() }
+    val imageUrls = remember(html) { if (imageLoader != null) HtmlImages.urls(HtmlSanitizer.clean(html)) else emptyList() }
 
     Column(modifier = modifier.fillMaxWidth()) {
         // Картинки идут перед текстом: в письмах-рассылках они и есть
-        // основное содержимое, а текст служит подписью. Порядок «картинка,
-        // потом текст» ближе к тому, как письмо задумано, чем наоборот.
+        // основное содержимое, а текст служит подписью.
+        //
+        // Почему «крупные отдельно, мелкие в строку». HtmlCompat не отдаёт
+        // картинки как блоки — в AnnotatedString их нет вовсе, поэтому
+        // логотип и баннер из письма Ozon лежали друг под другом на всю
+        // ширину. Логотип — это картинка с широкими полями внутри и
+        // маленьким логотипом посередине: растянутый на весь экран, он и
+        // выглядел как «съехавшая разметка».
+        //
+        // Крупные (баннеры) остаются во всю ширину, мелкие (логотипы,
+        // иконки) идут строкой в натуральную величину — так письмо читается
+        // ближе к замыслу отправителя.
         if (imageUrls.isNotEmpty() && imageLoader != null) {
             if (!imagesAllowed) {
                 ShowImagesBanner(onShow = onShowImages)
             } else {
-                imageUrls.forEach { url ->
-                    MailImage(
-                        url = url,
-                        loader = imageLoader,
-                        allowed = true,
-                        modifier = Modifier.padding(bottom = 10.dp)
-                    )
+                // Размеры картинок узнаём заранее, иначе классификация
+                // происходит по пустому кэшу и все картинки попадают в
+                // «крупные» — ровно то, что и было на экране.
+                val sizes = remember(imageUrls) { mutableStateMapOf<String, Boolean>() }
+                LaunchedEffect(imageUrls) {
+                    imageUrls.forEach { url ->
+                        if (sizes[url] == null) sizes[url] = imageLoader.prefetch(url)
+                    }
+                }
+                val small = imageUrls.filter { sizes[it] == true }
+                val large = imageUrls.filter { sizes[it] != true }
+                if (large.isNotEmpty()) {
+                    large.forEach { url ->
+                        MailImage(
+                            url = url,
+                            loader = imageLoader,
+                            allowed = true,
+                            modifier = Modifier.padding(bottom = 10.dp)
+                        )
+                    }
+                }
+                if (small.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.padding(bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        small.forEach { url ->
+                            MailImage(
+                                url = url,
+                                loader = imageLoader,
+                                allowed = true,
+                                modifier = Modifier.heightIn(max = 64.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
 
         if (annotated.text.isBlank()) {
-            Text(
-                text = if (imageUrls.isNotEmpty()) "" else "(письмо без текста — только картинки или вёрстка)",
-                style = MaterialTheme.typography.bodyMedium,
-                color = CorvexColors.Faint
-            )
+            // Если картинки уже показаны, пустая строка под ними не нужна —
+            // это выглядит как обрыв письма.
+            if (imageUrls.isEmpty()) {
+                Text(
+                    text = "(письмо без текста — только картинки или вёрстка)",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = CorvexColors.Faint
+                )
+            }
             return@Column
         }
         ClickableText(
@@ -123,7 +172,7 @@ internal object HtmlToAnnotated {
 
     fun parse(html: String): AnnotatedString {
         val spanned = runCatching {
-            HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT)
+            HtmlCompat.fromHtml(HtmlSanitizer.clean(html), HtmlCompat.FROM_HTML_MODE_COMPACT)
         }.getOrNull() ?: return AnnotatedString("")
 
         // Builder создаётся конструктором, а не через buildAnnotatedString:
@@ -320,4 +369,41 @@ internal object HtmlToBlocks {
         .replace("&raquo;", "»")
         .replace("&mdash;", "—")
         .replace("&ndash;", "–")
+}
+
+/**
+ * Очистка HTML письма перед разбором.
+ *
+ * Зачем это нужно, хотя `HtmlCompat` и так не запускает скрипты. Он их не
+ * исполняет, но **не выбрасывает** содержимое `<style>`, если тег лежит в
+ * `<body>`: так делают рассылки, которые экономят на `<head>`. В письме Ozon
+ * CSS занимал экран целиком — человек вместо письма видел
+ * `@viewport {width: device-width...}`.
+ *
+ * Что вырезается: `<style>`, `<script>`, `<head>`, комментарии (включая
+ * Outlook-условные `<!--[if mso]>`). Всё остальное остаётся как есть —
+ * терять содержимое письма хуже, чем потерять оформление.
+ */
+internal object HtmlSanitizer {
+
+    /**
+     * Порядок важен. Сначала комментарии: Outlook-рассылки прячут в них
+     * целые `<style>`, и если вырезать теги раньше, останутся обломки
+     * `[if mso]` прямо в тексте.
+     */
+    private val comment = Regex("""(?s)<!--.*?-->""")
+    private val style = Regex("""(?is)<style\b[^>]*>.*?</style\s*>""")
+    private val script = Regex("""(?is)<script\b[^>]*>.*?</script\s*>""")
+    private val head = Regex("""(?is)<head\b[^>]*>.*?</head\s*>""")
+    /** Открывающий `<style>` без закрывающего: письмо обрезано. */
+    private val danglingStyle = Regex("""(?is)<style\b[^>]*>.*$""")
+    private val danglingScript = Regex("""(?is)<script\b[^>]*>.*$""")
+
+    fun clean(html: String): String = html
+        .replace(comment, " ")
+        .replace(head, " ")
+        .replace(style, " ")
+        .replace(script, " ")
+        .replace(danglingStyle, " ")
+        .replace(danglingScript, " ")
 }
