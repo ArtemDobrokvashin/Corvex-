@@ -1,5 +1,16 @@
 package com.corvex.mobile.ui.mail
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.corvex.mobile.ui.theme.CorvexColors
 
 /**
@@ -113,6 +124,39 @@ internal object MailHtml {
         pre { white-space: pre-wrap; }
         a { color: #2f6fed; }
     """.trimIndent()
+}
+
+/**
+ * Плашка «Показать картинки».
+ *
+ * Формулировка объясняет последствие, а не просто командует: загрузка
+ * картинки — это запрос на сервер отправителя, и он узнает, что письмо
+ * открыли, когда и с какого IP. Человек должен понимать, что нажимает.
+ */
+@Composable
+fun ShowImagesBanner(
+    onShow: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = CorvexColors.BadgeInfoBg,
+        shape = RoundedCornerShape(10.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Text(
+                text = "Картинки скрыты",
+                style = MaterialTheme.typography.labelMedium,
+                color = CorvexColors.Ink
+            )
+            Text(
+                text = "Отправитель узнает, что вы открыли письмо, если картинки загрузятся.",
+                style = MaterialTheme.typography.bodySmall,
+                color = CorvexColors.InkSoft
+            )
+            TextButton(onClick = onShow) { Text("Показать картинки") }
+        }
+    }
 }
 
 /** Цвет Compose в `#rrggbb` для CSS. */
