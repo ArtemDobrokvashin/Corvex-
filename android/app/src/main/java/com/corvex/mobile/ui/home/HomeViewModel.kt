@@ -8,6 +8,7 @@ import com.corvex.mobile.data.imap.OutgoingAttachment
 import com.corvex.mobile.data.imap.OutgoingMail
 import com.corvex.mobile.data.imap.SmtpMailService
 import com.corvex.mobile.data.local.AttachmentStore
+import com.corvex.mobile.data.mail.MailImageLoader
 import com.corvex.mobile.data.repository.MailRepository
 import com.corvex.mobile.data.security.TokenStore
 import com.corvex.mobile.domain.mail.AccountType
@@ -55,6 +56,14 @@ data class HomeUiState(
     val notice: String? = null,
     /** `Message-ID` открытого письма: без него ответ не соберётся в цепочку. */
     val openedMessageId: String? = null,
+    /**
+     * Человек разрешил загрузить картинки этого письма.
+     *
+     * Разрешение живёт до закрытия письма: одно нажатие на письмо, а не на
+     * каждую картинку. По умолчанию `false` — картинки не грузятся, потому
+     * что они сообщают отправителю о прочтении.
+     */
+    val imagesAllowed: Boolean = false,
     /** Открыт экран написания: `null` — закрыт. */
     val compose: ComposeState? = null,
     /** Строка поиска; пустая — обычный список. */
@@ -77,7 +86,8 @@ class HomeViewModel @Inject constructor(
     private val imapMailService: ImapMailService,
     private val smtpMailService: SmtpMailService,
     private val attachmentStore: AttachmentStore,
-    private val mailRepository: MailRepository
+    private val mailRepository: MailRepository,
+    private val imageLoader: MailImageLoader
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -190,7 +200,8 @@ class HomeViewModel @Inject constructor(
                 openedHtml = null,
                 openedAttachments = emptyList(),
                 openedBodyError = null,
-                openedMessageId = null
+                openedMessageId = null,
+                imagesAllowed = false
             )
         }
         viewModelScope.launch {
@@ -210,6 +221,26 @@ class HomeViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /**
+     * Загрузчик картинок для экрана письма.
+     *
+     * Отдаём из ViewModel, а не тянем в Composable через Hilt: экран письма —
+     * обычная функция, и лишняя зависимость от DI-графа в UI-слое тут ни к
+     * чему.
+     */
+    fun images(): MailImageLoader = imageLoader
+
+    /**
+     * Показать картинки в открытом письме.
+     *
+     * Отдельный шаг, а не автоматика: загрузка картинки = запрос на чужой
+     * сервер с идентификатором получателя в URL. Пока человек не нажал,
+     * отправитель не узнает, что письмо открыто.
+     */
+    fun showImages() {
+        _uiState.update { it.copy(imagesAllowed = true) }
     }
 
     /** Прочитано / непрочитано. Список обновляется сразу, сервер — следом. */

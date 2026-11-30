@@ -171,6 +171,23 @@ class StompClient @Inject constructor(
         if (isConnected) sendSubscribe(destination, subscriptionId)
     }
 
+    /**
+     * Снять подписку.
+     *
+     * Без этого при переходе из комнаты в комнату тема старой комнаты
+     * оставалась живой: брокер продолжал слать в неё кадры, клиент их
+     * принимал и отбрасывал по `roomId`, но трафик, разбор и память на них
+     * тратились. На медленной сети это заметно, а на длинной сессии —
+     * подписки копились.
+     */
+    fun unsubscribeRoom(roomId: String) {
+        val destination = "/topic/rooms.$roomId"
+        val id = synchronized(activeSubscriptions) { activeSubscriptions.remove(destination) }
+            ?: return
+        if (!isConnected) return
+        webSocket?.send("UNSUBSCRIBE\nid:$id\n\n\u0000")
+    }
+
     private fun sendSubscribe(destination: String, id: String) {
         val frame = "SUBSCRIBE\nid:$id\ndestination:$destination\n\n\u0000"
         webSocket?.send(frame)

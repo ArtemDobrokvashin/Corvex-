@@ -7,7 +7,9 @@ import android.text.style.RelativeSizeSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
 import android.text.style.UnderlineSpan
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,8 +24,10 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.text.HtmlCompat
+import com.corvex.mobile.data.mail.MailImageLoader
 import com.corvex.mobile.ui.theme.CorvexColors
 
 /**
@@ -53,33 +57,57 @@ import com.corvex.mobile.ui.theme.CorvexColors
 fun HtmlMailBody(
     html: String,
     modifier: Modifier = Modifier,
-    onLinkClick: (String) -> Unit = {}
+    onLinkClick: (String) -> Unit = {},
+    imageLoader: MailImageLoader? = null,
+    imagesAllowed: Boolean = false,
+    onShowImages: () -> Unit = {}
 ) {
     val annotated = remember(html) { HtmlToAnnotated.parse(html) }
-    if (annotated.text.isBlank()) {
-        Text(
-            text = "(письмо без текста — только картинки или вёрстка)",
-            style = MaterialTheme.typography.bodyMedium,
-            color = CorvexColors.Faint,
-            modifier = modifier
-        )
-        return
-    }
-    ClickableText(
-        text = annotated,
-        modifier = modifier.fillMaxWidth(),
-        style = TextStyle(
-            fontSize = 14.sp,
-            lineHeight = 22.sp,
-            color = CorvexColors.InkSoft
-        ),
-        onClick = { offset ->
-            // URLSpan из HtmlCompat: берём ссылку по позиции нажатия.
-            annotated.getStringAnnotations(TAG_URL, offset, offset)
-                .firstOrNull()
-                ?.let { onLinkClick(it.item) }
+    val imageUrls = remember(html) { if (imageLoader != null) HtmlImages.urls(html) else emptyList() }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        // Картинки идут перед текстом: в письмах-рассылках они и есть
+        // основное содержимое, а текст служит подписью. Порядок «картинка,
+        // потом текст» ближе к тому, как письмо задумано, чем наоборот.
+        if (imageUrls.isNotEmpty() && imageLoader != null) {
+            if (!imagesAllowed) {
+                ShowImagesBanner(onShow = onShowImages)
+            } else {
+                imageUrls.forEach { url ->
+                    MailImage(
+                        url = url,
+                        loader = imageLoader,
+                        allowed = true,
+                        modifier = Modifier.padding(bottom = 10.dp)
+                    )
+                }
+            }
         }
-    )
+
+        if (annotated.text.isBlank()) {
+            Text(
+                text = if (imageUrls.isNotEmpty()) "" else "(письмо без текста — только картинки или вёрстка)",
+                style = MaterialTheme.typography.bodyMedium,
+                color = CorvexColors.Faint
+            )
+            return@Column
+        }
+        ClickableText(
+            text = annotated,
+            modifier = Modifier.fillMaxWidth(),
+            style = TextStyle(
+                fontSize = 14.sp,
+                lineHeight = 22.sp,
+                color = CorvexColors.InkSoft
+            ),
+            onClick = { offset ->
+                // URLSpan из HtmlCompat: берём ссылку по позиции нажатия.
+                annotated.getStringAnnotations(TAG_URL, offset, offset)
+                    .firstOrNull()
+                    ?.let { onLinkClick(it.item) }
+            }
+        )
+    }
 }
 
 internal const val TAG_URL = "URL"

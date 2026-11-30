@@ -30,7 +30,11 @@ data class ChatUiState(
     val draft: String = "",
     val error: String? = null,
     /** Есть ли живое соединение: без него сообщения уходят по REST. */
-    val isLive: Boolean = false
+    val isLive: Boolean = false,
+    /** Сервер сказал, что выше есть ещё сообщения. */
+    val hasMore: Boolean = false,
+    /** Догрузка старых сообщений идёт прямо сейчас. */
+    val isLoadingMore: Boolean = false
 )
 
 /**
@@ -54,6 +58,9 @@ class ChatViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    /** Модель пагинации: с какого сообщения тянуть следующую страницу. */
+    private var nextBefore: String? = null
 
     /** Кто я: `sub` из JWT, чтобы отличать свои сообщения от чужих. */
     private val ownUserId: String? = JwtSubject.from(tokenStore.accessToken)
@@ -88,22 +95,32 @@ class ChatViewModel @Inject constructor(
     }
 
     fun openRoom(room: ChatRoom) {
+        // Снимаем подписку предыдущей комнаты до подписки на новую: иначе
+        // обе темы живы, и брокер шлёт кадры в комнату, которую уже закрыли.
+        _uiState.value.openedRoom?.let { previous ->
+            if (previous.id != room.id) stompClient.unsubscribeRoom(previous.id)
+        }
+        nextBefore = null
         _uiState.update {
             it.copy(
                 openedRoom = room,
                 messages = emptyList(),
                 isLoadingMessages = true,
+                hasMore = false,
+                isLoadingMore = false,
                 error = null
             )
         }
         connectLive(room)
         viewModelScope.launch {
             chatRepository.messages(room.id)
-                .onSuccess { history ->
+                .onSuccess { page ->
+                    nextBefore = page.nextBefore
                     _uiState.update {
                         it.copy(
                             isLoadingMessages = false,
-                            messages = history.map { msg -> msg.copy(isMine = isMine(msg)) }
+                            messages = page.messages.map { msg -> msg.copy(isMine = isMine(msg)) },
+                            hasMore = page.hasMore && page.nextBefore != null
                         )
                     }
                 }
@@ -138,6 +155,55 @@ class ChatViewModel @Inject constructor(
         )
         stompClient.subscribeRoom(room.id)
         _uiState.update { it.copy(isLive = stompClient.isConnected()) }
+    }
+
+    /**
+     * Догрузка истории вверх.
+     *
+     * Курсор — **id сообщения**, а не время: так объявлен `before` в
+     * `ChatController`. Следующий курсор берём из `nextBefore` ответа, а не
+     * вычисляем сами: сервер знает про удалённые и скрытые сообщения, и
+     * догадка клиента пропустила бы часть истории.
+     *
+     * Старые сообщения вставляются в начало списка, а не заменяют ленту:
+     * человек листает вверх и не должен терять прочитанное.
+     */
+    fun loadMore() {
+        val state = _uiState.value
+        val room = state.openedRoom ?: return
+        val before = nextBefore
+        if (before == null || state.isLoadingMore || !state.hasMore) {
+            _uiState.update { it.copy(hasMore = false) }
+            return
+        }
+        _uiState.update { it.copy(isLoadingMore = true) }
+        viewModelScope.launch {
+            chatRepository.messages(room.id, before)
+                .onSuccess { page ->
+                    val known = state.messages.map { it.id }.toSet()
+                    val fresh = page.messages
+                        .filterNot { it.id in known }
+                        .map { it.copy(isMine = isMine(it)) }
+                    nextBefore = page.nextBefore
+                    _uiState.update { current ->
+                        if (current.openedRoom?.id != room.id) return@update current
+                        current.copy(
+                            isLoadingMore = false,
+                            // `hasMore` и `nextBefore` приходят от сервера.
+                            // Конец истории — это его `hasMore == false`, а не
+                            // пустая страница: страница может быть непустой,
+                            // но последней.
+                            hasMore = page.hasMore && page.nextBefore != null,
+                            messages = fresh + current.messages
+                        )
+                    }
+                }
+                .onFailure {
+                    // Ошибка догрузки не показывается баннером: лента на
+                    // экране цела, а человек просто ещё раз дёрнет вверх.
+                    _uiState.update { it.copy(isLoadingMore = false) }
+                }
+        }
     }
 
     private fun onFrame(frame: StompFrame) {
