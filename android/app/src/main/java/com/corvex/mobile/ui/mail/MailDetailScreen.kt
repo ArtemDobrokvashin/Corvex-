@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -60,6 +61,15 @@ fun MailDetailScreen(
     imagesAllowed: Boolean = false,
     onShowImages: () -> Unit = {}
 ) {
+    // Скролл поднимаем в переменную: нужен, чтобы после загрузки тела
+    // вернуть экран наверх.
+    val scrollState = rememberScrollState()
+    // Письмо открывается с шапки: тема, отправитель, дата. Раньше экран
+    // стартовал с середины — тело догружалось и толкало контент, а WebView
+    // сообщал высоту уже после первого кадра, и взгляд попадал в конец.
+    LaunchedEffect(mail.id) { scrollState.scrollTo(0) }
+    LaunchedEffect(bodyHtml) { if (bodyHtml != null) scrollState.scrollTo(0) }
+
     Scaffold(
         containerColor = CorvexColors.Surface,
         topBar = {
@@ -95,7 +105,7 @@ fun MailDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
             Text(

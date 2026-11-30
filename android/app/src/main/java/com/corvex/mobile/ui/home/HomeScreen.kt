@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -15,6 +14,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
@@ -30,6 +30,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +49,7 @@ import com.corvex.mobile.ui.common.MailFormatting
 import com.corvex.mobile.ui.mail.ComposeScreen
 import com.corvex.mobile.ui.mail.MailDetailScreen
 import com.corvex.mobile.ui.theme.CorvexColors
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,6 +69,12 @@ fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     var menuOpen by remember { mutableStateOf(false) }
+
+    // Выдвижной ящик с папками, как в Gmail. Состояние держим здесь, а не
+    // внутри drawer: по выбору папки его надо закрывать, и знать об этом
+    // должна та же область, что рисует список.
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
 
     // Экран написания перекрывает всё: черновик не должен теряться за списком.
     state.compose?.let { draft ->
@@ -128,6 +136,28 @@ fun HomeScreen(
         return
     }
 
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        // Папки нужны всегда: это второй по частоте экран после списка.
+        // Жест работает, но кнопка-бутерброд надёжнее — её и оставляем
+        // основной.
+        gesturesEnabled = drawerState.isOpen,
+        drawerContent = {
+            FolderDrawer(
+                accountLabel = state.accountLabel,
+                folders = state.folders,
+                selectedFolder = state.selectedFolder,
+                onSelect = { folder ->
+                    viewModel.selectFolder(folder.id)
+                    scope.launch { drawerState.close() }
+                },
+                onLogout = {
+                    scope.launch { drawerState.close() }
+                    viewModel.logout(onLoggedOut)
+                }
+            )
+        }
+    ) {
     Scaffold(
         containerColor = CorvexColors.Canvas,
         topBar = {
@@ -136,6 +166,12 @@ fun HomeScreen(
                     containerColor = CorvexColors.Chrome,
                     titleContentColor = CorvexColors.Ink
                 ),
+                navigationIcon = {
+                    // Бутерброд в стиле Gmail: list/16 dp от края.
+                    IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                        Icon(Icons.Filled.Menu, contentDescription = "Папки")
+                    }
+                },
                 title = {
                     Column {
                         Text(
@@ -253,31 +289,6 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            if (state.folders.isNotEmpty()) {
-                LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(CorvexColors.Chrome),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(state.folders) { folder ->
-                        FilterChip(
-                            selected = folder.id == state.selectedFolder,
-                            onClick = { viewModel.selectFolder(folder.id) },
-                            label = { Text(folder.name, style = MaterialTheme.typography.labelMedium) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = CorvexColors.AccentSoft,
-                                selectedLabelColor = CorvexColors.AccentDark,
-                                containerColor = CorvexColors.Surface,
-                                labelColor = CorvexColors.Muted
-                            )
-                        )
-                    }
-                }
-                HorizontalDivider(color = CorvexColors.Line)
-            }
-
             // Тонкая полоса только когда показать нечего. При обновлении списка
             // поверх уже загруженного она не нужна: список не исчезает.
             if (state.isLoading) {
@@ -332,7 +343,15 @@ fun HomeScreen(
                 )
             }
 
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
+            // Список карточками, как в Gmail: каждая переписка — отдельная
+            // плашка со скруглением. Раньше строки разделялись линиями
+            // вплотную друг к другу — это читалось как таблица, а не как
+            // почта.
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 items(visible, key = { it.id }) { mail ->
                     MailRow(
                         mail = mail,
@@ -340,7 +359,6 @@ fun HomeScreen(
                         onToggleStar = { viewModel.toggleStar(mail) },
                         onToggleRead = { viewModel.toggleRead(mail) }
                     )
-                    HorizontalDivider(color = CorvexColors.LineSubtle, thickness = 1.dp)
                 }
 
                 if (state.searchResults == null && state.canLoadMore && state.mails.isNotEmpty()) {
@@ -367,6 +385,7 @@ fun HomeScreen(
                 }
             }
         }
+    }
     }
 }
 
@@ -454,14 +473,23 @@ private fun MailRow(
     onToggleStar: () -> Unit,
     onToggleRead: () -> Unit
 ) {
-    Row(
+    // Карточка с мягкой тенью, как строка письма в Gmail: скруглённые углы,
+    // белый фон, непрочитанное — с голубым оттенком. Плоский список с
+    // разделителями выглядел как таблица отчёта.
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (mail.isRead) CorvexColors.Surface else CorvexColors.BadgeInfoBg.copy(alpha = 0.45f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.Top
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = if (mail.isRead) CorvexColors.Surface else CorvexColors.BadgeInfoBg,
+        tonalElevation = if (mail.isRead) 1.dp else 0.dp
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.Top
+        ) {
         Box(
             modifier = Modifier
                 .padding(top = 6.dp, end = 10.dp)
@@ -529,6 +557,7 @@ private fun MailRow(
                 )
             }
         }
+    }
     }
 }
 

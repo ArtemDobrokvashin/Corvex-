@@ -478,7 +478,14 @@ class ImapMailService @Inject constructor(
                 val store = session.getStore("imaps")
                 store.connect(host, port, email, password)
                 try {
-                    val folders = store.defaultFolder.list("*").map { f ->
+                    val folders = store.defaultFolder.list("*").mapNotNull { f ->
+                        // Папки без сообщений (контейнеры вроде INBOX у
+                        // mail.ru, где внутри лежат NOTE/Спам/Корзина) в
+                        // списке не нужны: открыть их нельзя, письма там не
+                        // хранятся. Лучше не показывать, чем показывать
+                        // пустоту.
+                        val holdsMessages = (f.type and Folder.HOLDS_MESSAGES) != 0
+                        if (!holdsMessages) return@mapNotNull null
                         FolderModel(
                             id = f.fullName,
                             name = f.name,
