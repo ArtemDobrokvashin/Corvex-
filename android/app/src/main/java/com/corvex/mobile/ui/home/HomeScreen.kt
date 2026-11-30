@@ -113,7 +113,10 @@ fun HomeScreen(
             onDelete = { viewModel.delete(opened) },
             attachments = state.openedAttachments,
             downloadingAttachment = state.downloadingAttachment,
-            onDownloadAttachment = viewModel::downloadAttachment
+            onDownloadAttachment = viewModel::downloadAttachment,
+            imageLoader = viewModel.images(),
+            imagesAllowed = state.imagesAllowed,
+            onShowImages = viewModel::showImages
         )
         state.movingMail?.let { mail ->
             MoveToFolderDialog(

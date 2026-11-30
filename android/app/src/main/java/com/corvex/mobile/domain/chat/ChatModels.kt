@@ -36,3 +36,17 @@ data class ChatMessage(
     val isPending: Boolean = false
 )
 
+
+/**
+ * Страница истории.
+ *
+ * `before` на сервере — **UUID сообщения**, а не время: курсор ставится по
+ * id самого раннего сообщения страницы. Сервер сам возвращает следующий
+ * курсор в `nextBefore`, и придумывать его на клиенте нельзя — сервер знает
+ * про удалённые и скрытые сообщения, клиент нет.
+ */
+data class ChatHistoryPage(
+    val messages: List<ChatMessage>,
+    val hasMore: Boolean,
+    val nextBefore: String?
+)

@@ -15,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -114,7 +115,8 @@ fun ChatScreen(
                 MessageList(
                     state = state,
                     onDraftChange = viewModel::onDraftChange,
-                    onSend = viewModel::send
+                    onSend = viewModel::send,
+                    onLoadMore = viewModel::loadMore
                 )
             }
         }
@@ -246,16 +248,31 @@ private fun EmptyChats(onRefresh: () -> Unit) {
 private fun MessageList(
     state: ChatUiState,
     onDraftChange: (String) -> Unit,
-    onSend: () -> Unit
+    onSend: () -> Unit,
+    onLoadMore: () -> Unit
 ) {
     val listState = rememberLazyListState()
 
-    // Держим последнее сообщение в поле зрения: после отправки и при открытии
-    // комнаты человек смотрит вниз, а не ищет новое сообщение прокруткой.
-    LaunchedEffect(state.messages.size) {
+    // Прокрутка к последнему сообщению — только когда выросли вниз (отправка
+    // или новое сообщение). При догрузке старых лента растёт вверх, и
+    // прокрутка вниз вырвала бы человека из истории, которую он читает.
+    LaunchedEffect(state.messages.lastOrNull()?.id) {
         if (state.messages.isNotEmpty()) {
             listState.animateScrollToItem(state.messages.lastIndex)
         }
+    }
+
+    // Догрузка по приближению к верху: за три сообщения до начала списка.
+    // Проверка на itemCount == 0 обязательна — иначе на пустой комнате
+    // условие истинно сразу и `loadMore` вызывается в цикле.
+    val shouldLoadMore by remember {
+        derivedStateOf {
+            val first = listState.firstVisibleItemIndex
+            listState.layoutInfo.totalItemsCount > 0 && first <= 2 && state.hasMore && !state.isLoadingMore
+        }
+    }
+    LaunchedEffect(shouldLoadMore, state.openedRoom?.id) {
+        if (shouldLoadMore) onLoadMore()
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -273,6 +290,22 @@ private fun MessageList(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            if (state.isLoadingMore) {
+                item(key = "loading-more") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = CorvexColors.Accent
+                        )
+                    }
+                }
+            }
             items(state.messages, key = { it.id }) { message ->
                 MessageBubble(message)
             }

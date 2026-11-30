@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.corvex.mobile.data.imap.MailAttachment
+import com.corvex.mobile.data.mail.MailImageLoader
 import com.corvex.mobile.domain.mail.MailModel
 import com.corvex.mobile.ui.common.GmailPillButton
 import com.corvex.mobile.ui.common.GmailPillOutlinedButton
@@ -59,7 +60,10 @@ fun MailDetailScreen(
     onDelete: () -> Unit,
     attachments: List<MailAttachment> = emptyList(),
     downloadingAttachment: String? = null,
-    onDownloadAttachment: (MailAttachment) -> Unit = {}
+    onDownloadAttachment: (MailAttachment) -> Unit = {},
+    imageLoader: MailImageLoader? = null,
+    imagesAllowed: Boolean = false,
+    onShowImages: () -> Unit = {}
 ) {
     Scaffold(
         containerColor = CorvexColors.Surface,
@@ -162,6 +166,9 @@ fun MailDetailScreen(
                     val context = LocalContext.current
                     HtmlMailBody(
                         html = bodyHtml,
+                        imageLoader = imageLoader,
+                        imagesAllowed = imagesAllowed,
+                        onShowImages = onShowImages,
                         onLinkClick = { url ->
                             // Наружу — как в Gmail: по нажатию на ссылку.
                             // Ошибку глушим: кривой URL в письме не повод

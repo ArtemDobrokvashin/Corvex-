@@ -3,6 +3,7 @@ package com.corvex.mobile.ui.auth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -163,14 +164,21 @@ fun LoginScreen(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
+            // Таблетка, а не прямоугольник: тот же язык, что у кнопок в
+            // письме и в шапке. Высота 48 dp — на экране входа кнопка
+            // главная, и промахнуться по ней нельзя.
             Button(
                 onClick = viewModel::submitLogin,
                 enabled = !state.isLoading,
+                shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = CorvexColors.Accent,
-                    contentColor = androidx.compose.ui.graphics.Color.White
+                    contentColor = androidx.compose.ui.graphics.Color.White,
+                    disabledContainerColor = CorvexColors.LineSubtle
                 ),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
             ) {
                 Text(if (state.isLoading) "Вход..." else "Войти")
             }
@@ -189,11 +197,15 @@ fun LoginScreen(
             Button(
                 onClick = viewModel::submitTotp,
                 enabled = state.totpCode.length == 6 && !state.isLoading,
+                shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = CorvexColors.Accent,
-                    contentColor = androidx.compose.ui.graphics.Color.White
+                    contentColor = androidx.compose.ui.graphics.Color.White,
+                    disabledContainerColor = CorvexColors.LineSubtle
                 ),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
             ) {
                 Text(if (state.isLoading) "Проверка..." else "Подтвердить")
             }

@@ -4,6 +4,7 @@ import com.corvex.mobile.data.network.api.ChatApi
 import com.corvex.mobile.data.network.api.ChatMessageDto
 import com.corvex.mobile.data.network.api.ChatRoomDto
 import com.corvex.mobile.data.network.api.SendChatMessageRequest
+import com.corvex.mobile.domain.chat.ChatHistoryPage
 import com.corvex.mobile.domain.chat.ChatMessage
 import com.corvex.mobile.domain.chat.ChatRoom
 import com.corvex.mobile.data.parseInstant
@@ -33,15 +34,27 @@ class ChatRepository @Inject constructor(
         }
     }
 
-    suspend fun messages(roomId: String, before: String? = null): Result<List<ChatMessage>> =
+    /**
+     * История комнаты.
+     *
+     * `before` — id сообщения, выше которого нужна страница; `null` — самая
+     * свежая. Возвращаем страницу целиком: `nextBefore` и `hasMore` считает
+     * сервер, и клиенту нечего к ним добавлять.
+     */
+    suspend fun messages(roomId: String, before: String? = null): Result<ChatHistoryPage> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val response = chatApi.messages(roomId, before)
                 if (!response.isSuccessful) error("Не удалось загрузить сообщения: ${response.code()}")
                 val page = response.body() ?: error("Пустой ответ сервера")
-                // Сервер отдаёт последние сообщения первыми, а в чате читают
-                // снизу вверх — переворачиваем, чтобы старые были сверху.
-                page.items.map { it.toDomain() }.reversed()
+                ChatHistoryPage(
+                    // Сервер отдаёт последние сообщения первыми, а в чате
+                    // читают снизу вверх — переворачиваем, чтобы старые были
+                    // сверху.
+                    messages = page.items.map { it.toDomain() }.reversed(),
+                    hasMore = page.hasMore,
+                    nextBefore = page.nextBefore
+                )
             }
         }
 
