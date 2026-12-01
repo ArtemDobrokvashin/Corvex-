@@ -25,6 +25,10 @@
              но контейнер доступен и из внутренней сети, доверять только шлюзу нельзя -->
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-oauth2-resource-server</artifactId></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-amqp</artifactId></dependency>
+        <!-- RetryInterceptorBuilder отдаёт org.aopalliance.aop.Advice: в других
+             сервисах он приходит транзитивно через data-jpa, здесь JPA нет,
+             поэтому AOP объявлен явно -->
+        <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-aop</artifactId></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-jdbc</artifactId></dependency>
         <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><scope>runtime</scope></dependency>
         <dependency><groupId>org.flywaydb</groupId><artifactId>flyway-core</artifactId></dependency>
@@ -36,26 +40,6 @@
     <build>
         <plugins>
             <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
-            <!-- ВРЕМЕННО, диагностика: вложенный Maven компилирует без падения
-                 и печатает ошибки javac как аннотации (логи CI недоступны) -->
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>exec-maven-plugin</artifactId>
-                <version>3.5.0</version>
-                <executions>
-                    <execution>
-                        <id>javac-errors</id>
-                        <phase>process-resources</phase>
-                        <goals><goal>exec</goal></goals>
-                        <configuration>
-                            <executable>bash</executable>
-                            <arguments><argument>-c</argument>
-                                <argument>mvn -B -o -q compiler:compile -Dmaven.compiler.failOnError=false 2&gt;&amp;1 | grep -E "ERROR|error:" | head -40 | while IFS= read -r l; do echo "::error title=javac::$l"; done; true</argument></arguments>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-
             <plugin>
                 <groupId>org.jacoco</groupId><artifactId>jacoco-maven-plugin</artifactId><version>0.8.16</version>
                 <executions>
