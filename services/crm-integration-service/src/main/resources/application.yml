@@ -1,0 +1,40 @@
+server:
+  port: 8093
+
+spring:
+  application:
+    name: crm-integration-service
+  datasource:
+    # Своя база: database-per-service, кросс-БД FK запрещены
+    url: jdbc:postgresql://${POSTGRES_HOST:postgres}:5432/crm_db
+    username: ${POSTGRES_USER:corvex}
+    password: ${POSTGRES_PASSWORD:change-me}
+    hikari: { maximum-pool-size: 5, minimum-idle: 1 }
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  security.oauth2.resourceserver.jwt.jwk-set-uri: ${CORVEX_JWK_SET_URI:http://auth-service:8081/oauth2/jwks}
+  rabbitmq:
+    host: ${RABBITMQ_HOST:rabbitmq}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:corvex}
+    password: ${RABBITMQ_PASSWORD:change-me}
+
+management:
+  endpoints.web.exposure.include: health,info,prometheus,metrics
+  endpoint.health.probes.enabled: true
+  metrics.tags.application: crm-integration-service
+
+logging:
+  # Структурные JSON-логи -> Promtail -> Loki (см. docs/ARCHITECTURE.md)
+  pattern.console: '%d{yyyy-MM-dd''T''HH:mm:ss.SSSXXX} [%thread] %-5level %logger{36} [%X{requestId}] - %msg%n'
+
+corvex:
+  crm:
+    # Битрикс24: 2 запроса в секунду на обычном тарифе, 5 на Enterprise.
+    # Значение по умолчанию — по нижней границе: превышение даёт
+    # QUERY_LIMIT_EXCEEDED, и это дороже, чем медленная отправка.
+    requests-per-second: ${CORVEX_CRM_REQUESTS_PER_SECOND:2}
+    # AES-GCM-ключ (base64, 32 байта) для секретов подключений.
+    # Без него сервис не стартует: хранить вебхук открытым нельзя.
+    encryption-key: ${CORVEX_CRM_ENCRYPTION_KEY:}

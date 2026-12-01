@@ -29,7 +29,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 BACKUP_DIR=""
 PROJECT_NAME="corvex-restore-drill"
-DATABASES=(auth_db admin_db mail_db chat_db)
+DATABASES=(auth_db admin_db mail_db chat_db crm_db)
 
 usage() {
   sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'

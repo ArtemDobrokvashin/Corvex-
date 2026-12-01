@@ -46,12 +46,14 @@ public class CalendarService {
     private final CalendarEventRepository events;
     private final CalendarReminderRepository reminders;
     private final MessageMetadataRepository messages;
+    private final CalendarCrmPublisher crm;
 
     public CalendarService(CalendarEventRepository events, CalendarReminderRepository reminders,
-                           MessageMetadataRepository messages) {
+                           MessageMetadataRepository messages, CalendarCrmPublisher crm) {
         this.events = events;
         this.reminders = reminders;
         this.messages = messages;
+        this.crm = crm;
     }
 
     @Transactional(readOnly = true)
@@ -78,7 +80,10 @@ public class CalendarService {
         event.setOwnerId(ownerId);
         apply(event, request, ownerId);
         event.setRevision(1);
-        return toView(events.saveAndFlush(event));
+        CalendarEvent saved = events.saveAndFlush(event);
+        // После commit: см. CalendarCrmPublisher
+        crm.publishCreated(saved);
+        return toView(saved);
     }
 
     @Transactional
@@ -93,7 +98,9 @@ public class CalendarService {
         }
         apply(event, request, ownerId);
         event.setRevision(event.getRevision() + 1);
-        return toView(events.saveAndFlush(event));
+        CalendarEvent saved = events.saveAndFlush(event);
+        crm.publishUpdated(saved);
+        return toView(saved);
     }
 
     /** Удаление мягкое и требует ревизию: устаревший клиент не удалит чужую правку. */
@@ -109,6 +116,8 @@ public class CalendarService {
         events.saveAndFlush(event);
         // Удалённое событие не должно прислать напоминание позже.
         reminders.cancelPendingForEvent(id, "Событие удалено");
+        // В CRM удаляем после commit: откат вернёт событие, а запись в CRM уже была бы удалена
+        crm.publishDeleted(event);
     }
 
     private CalendarEvent load(UUID ownerId, UUID id) {
