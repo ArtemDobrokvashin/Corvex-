@@ -140,6 +140,21 @@ class CrmIntegrationControllerTest {
     }
 
     @Test
+    void listReturnsOnlyOwnIntegrationsAndNeverTheSecret() {
+        repository.add(OWNER);
+        repository.add(OTHER);
+
+        List<Map<String, Object>> listed = controller.list(jwt);
+
+        assertEquals(1, listed.size(), "чужое подключение в список не попадает");
+        Map<String, Object> item = listed.get(0);
+        assertEquals(INTEGRATION, item.get("id"));
+        assertEquals("bitrix24", item.get("kind"));
+        assertFalse(item.containsValue("secret"), "вебхук не возвращается даже владельцу");
+        assertFalse(item.containsKey("secret"));
+    }
+
+    @Test
     void kindsListsSupportedAdapters() {
         assertEquals(List.of("bitrix24"), controller.kinds().get("kinds"));
     }
