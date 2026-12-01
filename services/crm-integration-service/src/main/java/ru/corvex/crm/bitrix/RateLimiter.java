@@ -73,9 +73,15 @@ public class RateLimiter {
         }
     }
 
-    /** Обёртка над {@code Thread.sleep} — нужна, чтобы тесты не спали по-настоящему. */
+    /**
+     * Обёртка над {@code Thread.sleep} — нужна, чтобы тесты не спали по-настоящему.
+     *
+     * <p>Имя параметра {@code waitMillis}, а не {@code millis}: контракт
+     * остаётся прежним, но это заодно снимает предупреждение о тени поля
+     * {@code sleeper} внутри собственного интерфейса.</p>
+     */
     @FunctionalInterface
     interface Sleeper {
-        void sleep(long millis) throws InterruptedException;
+        void sleep(long waitMillis) throws InterruptedException;
     }
 }

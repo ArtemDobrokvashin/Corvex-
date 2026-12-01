@@ -20,10 +20,27 @@ public class CrmIntegrationRepository {
 
     private final JdbcTemplate jdbc;
     private final CredentialCipher cipher;
+    /**
+     * Создаётся в конструкторе, а не в объявлении поля.
+     *
+     * <p>Лямбда захватывает {@code cipher}; при инициализации в объявлении
+     * поля поле {@code cipher} ещё не присвоено, и компилятор справедливо
+     * ругается «variable cipher might not have been initialized».</p>
+     */
+    private final RowMapper<Integration> mapper;
 
     public CrmIntegrationRepository(JdbcTemplate jdbc, CredentialCipher cipher) {
         this.jdbc = jdbc;
         this.cipher = cipher;
+        this.mapper = (rs, rowNum) -> new Integration(
+                rs.getObject("id", UUID.class),
+                rs.getObject("owner_id", UUID.class),
+                rs.getString("kind"),
+                rs.getString("base_url"),
+                cipher.decrypt(rs.getString("secret_encrypted")),
+                rs.getString("target"),
+                (Integer) rs.getObject("owner_type_id"),
+                rs.getString("owner_id_crm"));
     }
 
     /** Подключение вместе с расшифрованным секретом. */
@@ -41,16 +58,6 @@ public class CrmIntegrationRepository {
             return new IntegrationCredentials(baseUrl, secret, target, ownerTypeId, ownerIdCrm);
         }
     }
-
-    private final RowMapper<Integration> mapper = (rs, rowNum) -> new Integration(
-            rs.getObject("id", UUID.class),
-            rs.getObject("owner_id", UUID.class),
-            rs.getString("kind"),
-            rs.getString("base_url"),
-            cipher.decrypt(rs.getString("secret_encrypted")),
-            rs.getString("target"),
-            (Integer) rs.getObject("owner_type_id"),
-            rs.getString("owner_id_crm"));
 
     /** Активные подключения нужного вида — по ним идёт рассылка события. */
     public List<Integration> findEnabled(String kind) {
