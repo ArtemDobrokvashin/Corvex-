@@ -36,7 +36,18 @@
     <build>
         <plugins>
             <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
-            <!-- ВРЕМЕННО: печать покрытия перед гейтом -->
+            <plugin>
+                <groupId>org.jacoco</groupId><artifactId>jacoco-maven-plugin</artifactId><version>0.8.16</version>
+                <executions>
+                    <execution><goals><goal>prepare-agent</goal></goals></execution>
+                    <execution><id>report</id><phase>test</phase><goals><goal>report</goal></goals></execution>
+                    <execution><id>check</id><phase>verify</phase><goals><goal>check</goal></goals>
+                        <configuration><rules><rule><element>BUNDLE</element><limits>
+                            <limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>0.70</minimum></limit>
+                        </limits></rule></rules></configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
@@ -49,19 +60,11 @@
                         <configuration>
                             <executable>python3</executable>
                             <arguments><argument>-c</argument>
-                                <argument>import csv;rows=list(csv.DictReader(open('target/site/jacoco/jacoco.csv')));tot=sum(int(r['LINE_COVERED'])+int(r['LINE_MISSED']) for r in rows);cov=sum(int(r['LINE_COVERED']) for r in rows);print('::error title=coverage::%d/%d=%.1f%%'%(cov,tot,100.0*cov/tot));[print('::error title=miss::%s.%s missed=%s'%(r['PACKAGE'][-24:],r['CLASS'],r['LINE_MISSED'])) for r in sorted(rows,key=lambda r:int(r['LINE_MISSED']),reverse=True)[:10] if int(r['LINE_MISSED'])]</argument></arguments>
+                                <argument>import csv;import os
+if not os.path.exists('target/site/jacoco/jacoco.csv'):
+ print('::error title=coverage::csv missing'); raise SystemExit(0)
+rows=list(csv.DictReader(open('target/site/jacoco/jacoco.csv')));tot=sum(int(r['LINE_COVERED'])+int(r['LINE_MISSED']) for r in rows);cov=sum(int(r['LINE_COVERED']) for r in rows);print('::error title=coverage::%d/%d=%.1f%%'%(cov,tot,100.0*cov/tot));[print('::error title=miss::%s.%s missed=%s'%(r['PACKAGE'][-24:],r['CLASS'],r['LINE_MISSED'])) for r in sorted(rows,key=lambda r:int(r['LINE_MISSED']),reverse=True)[:10] if int(r['LINE_MISSED'])]</argument></arguments>
                         </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-            <plugin>
-                <groupId>org.jacoco</groupId><artifactId>jacoco-maven-plugin</artifactId><version>0.8.16</version>
-                <executions>
-                    <execution><goals><goal>prepare-agent</goal></goals></execution>
-                    <execution><id>report</id><phase>verify</phase><goals><goal>report</goal><goal>check</goal></goals>
-                        <configuration><rules><rule><element>BUNDLE</element><limits>
-                            <limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>0.70</minimum></limit>
-                        </limits></rule></rules></configuration>
                     </execution>
                 </executions>
             </plugin>
