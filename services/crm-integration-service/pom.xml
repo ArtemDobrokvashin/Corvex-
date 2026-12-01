@@ -56,12 +56,12 @@
                     </execution>
                     <execution>
                         <id>javac-errors</id>
-                        <phase>process-resources</phase>
+                        <phase>process-test-sources</phase>
                         <goals><goal>exec</goal></goals>
                         <configuration>
                             <executable>bash</executable>
                             <arguments><argument>-c</argument>
-                                <argument>mvn -B -o -q compiler:testCompile -Dmaven.compiler.failOnError=false &gt; /tmp/tc.txt 2&gt;&amp;1; grep -A3 "^\[ERROR\]" /tmp/tc.txt | head -60 | while IFS= read -r l; do echo "::error title=testcompile::$l"; done; echo "::warning title=testcompile::done"</argument></arguments>
+                                <argument>mvn -B -o -q compiler:testCompile -Dmaven.compiler.failOnError=false &gt; /tmp/tc.txt 2&gt;&amp;1; grep -A3 "^\[ERROR\]" /tmp/tc.txt | head -80 | while IFS= read -r l; do echo "::error title=tc::$l"; done; echo "::warning title=tc::done"</argument></arguments>
                         </configuration>
                     </execution>
                 </executions>
