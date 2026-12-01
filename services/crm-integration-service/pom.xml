@@ -36,7 +36,7 @@
     <build>
         <plugins>
             <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
-            <!-- ВРЕМЕННО, диагностика фаз: логи CI недоступны, аннотации доступны -->
+            <!-- ВРЕМЕННО, диагностика фаз -->
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
@@ -49,27 +49,67 @@
                         <configuration>
                             <executable>bash</executable>
                             <arguments><argument>-c</argument>
-                                <argument>echo "::error title=phase::validate reached"</argument></arguments>
+                                <argument>echo "::warning title=phase::validate"</argument></arguments>
                         </configuration>
                     </execution>
                     <execution>
-                        <id>marker-compile</id>
-                        <phase>compile</phase>
+                        <id>marker-initialize</id>
+                        <phase>initialize</phase>
                         <goals><goal>exec</goal></goals>
                         <configuration>
                             <executable>bash</executable>
                             <arguments><argument>-c</argument>
-                                <argument>echo "::error title=phase::compile reached"</argument></arguments>
+                                <argument>echo "::warning title=phase::initialize"</argument></arguments>
                         </configuration>
                     </execution>
                     <execution>
-                        <id>marker-test-compile</id>
-                        <phase>test-compile</phase>
+                        <id>marker-generate-sources</id>
+                        <phase>generate-sources</phase>
                         <goals><goal>exec</goal></goals>
                         <configuration>
                             <executable>bash</executable>
                             <arguments><argument>-c</argument>
-                                <argument>echo "::error title=phase::test-compile reached"</argument></arguments>
+                                <argument>echo "::warning title=phase::generate-sources"</argument></arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>marker-process-resources</id>
+                        <phase>process-resources</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <executable>bash</executable>
+                            <arguments><argument>-c</argument>
+                                <argument>echo "::warning title=phase::process-resources"</argument></arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>marker-process-classes</id>
+                        <phase>process-classes</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <executable>bash</executable>
+                            <arguments><argument>-c</argument>
+                                <argument>echo "::warning title=phase::process-classes"</argument></arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>marker-generate-test-sources</id>
+                        <phase>generate-test-sources</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <executable>bash</executable>
+                            <arguments><argument>-c</argument>
+                                <argument>echo "::warning title=phase::generate-test-sources"</argument></arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>marker-process-test-classes</id>
+                        <phase>process-test-classes</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <executable>bash</executable>
+                            <arguments><argument>-c</argument>
+                                <argument>echo "::warning title=phase::process-test-classes"</argument></arguments>
                         </configuration>
                     </execution>
                     <execution>
@@ -79,17 +119,27 @@
                         <configuration>
                             <executable>bash</executable>
                             <arguments><argument>-c</argument>
-                                <argument>echo "::error title=phase::test reached"</argument></arguments>
+                                <argument>echo "::warning title=phase::test"</argument></arguments>
                         </configuration>
                     </execution>
                     <execution>
-                        <id>marker-package</id>
-                        <phase>package</phase>
+                        <id>marker-prepare-package</id>
+                        <phase>prepare-package</phase>
                         <goals><goal>exec</goal></goals>
                         <configuration>
                             <executable>bash</executable>
                             <arguments><argument>-c</argument>
-                                <argument>echo "::error title=phase::package reached"</argument></arguments>
+                                <argument>echo "::warning title=phase::prepare-package"</argument></arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>marker-verify</id>
+                        <phase>verify</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <executable>bash</executable>
+                            <arguments><argument>-c</argument>
+                                <argument>echo "::warning title=phase::verify"</argument></arguments>
                         </configuration>
                     </execution>
                 </executions>
