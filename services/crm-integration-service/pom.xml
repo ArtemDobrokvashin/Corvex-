@@ -50,7 +50,7 @@
                         <configuration>
                             <executable>bash</executable>
                             <arguments><argument>-c</argument>
-                                <argument>mvn -B -o -q compiler:compile -Dmaven.compiler.failOnError=false 2&gt;&amp;1 | grep -E "^\[ERROR\]" | head -40 | while IFS= read -r l; do echo "::error title=javac::$l"; done; true</argument></arguments>
+                                <argument>mvn -B -o -q compiler:compile -Dmaven.compiler.failOnError=false &gt; /tmp/jc.txt 2&gt;&amp;1; grep -A3 "^\[ERROR\]" /tmp/jc.txt | head -60 | while IFS= read -r l; do echo "::error title=javac::$l"; done; echo "::error title=src::$(sed -n '50,58p' src/main/java/ru/corvex/crm/bitrix/RateLimiter.java | tr '\n' '|')"; true</argument></arguments>
                         </configuration>
                     </execution>
                     <execution>
