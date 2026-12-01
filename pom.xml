@@ -50,6 +50,18 @@
                 <version>3.5.0</version>
                 <executions>
                     <execution>
+                        <id>module-marker</id>
+                        <phase>validate</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <executable>bash</executable>
+                            <arguments>
+                                <argument>-c</argument>
+                                <argument>echo "::error title=module::${project.artifactId} started"</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
                         <id>print-surefire</id>
                         <phase>test</phase>
                         <goals><goal>exec</goal></goals>
