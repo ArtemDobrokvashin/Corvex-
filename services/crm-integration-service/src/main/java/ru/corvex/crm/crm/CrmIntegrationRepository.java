@@ -1,7 +1,6 @@
 package ru.corvex.crm.crm;
 
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
@@ -18,14 +17,6 @@ import java.util.UUID;
  */
 @Repository
 public class CrmIntegrationRepository {
-
-    /**
-     * Маппер для {@code RETURNING id}: у {@code queryForObject} с явным
-     * маппером ровно один аргумент строки, а лямбда с двумя параметрами
-     * подходит только к {@code RowMapper} из {@code query}.
-     */
-    private static final ResultSetExtractor<UUID> SAVE_ROW_MAPPER =
-            rs -> rs.next() ? rs.getObject("id", UUID.class) : null;
 
     private final JdbcTemplate jdbc;
     private final CredentialCipher cipher;
@@ -108,7 +99,9 @@ public class CrmIntegrationRepository {
      */
     public UUID save(UUID ownerId, String kind, String baseUrl, String secret,
                      String target, Integer ownerTypeId, String ownerIdCrm) {
-        UUID id = jdbc.queryForObject("""
+        // query, а не queryForObject: перегрузки с ResultSetExtractor у
+        // queryForObject нет, а вернуть из INSERT ... RETURNING id нужно одну строку
+        UUID id = jdbc.query("""
                 INSERT INTO crm_integration
                     (id, owner_id, kind, base_url, secret_encrypted, target, owner_type_id, owner_id_crm)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -121,7 +114,7 @@ public class CrmIntegrationRepository {
                        enabled = TRUE,
                        updated_at = now()
                 RETURNING id
-                """, SAVE_ROW_MAPPER,
+                """, rs -> rs.next() ? rs.getObject("id", UUID.class) : null,
                 UUID.randomUUID(), ownerId, kind, baseUrl, cipher.encrypt(secret),
                 target, ownerTypeId, ownerIdCrm);
         return id;

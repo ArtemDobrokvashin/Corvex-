@@ -32,7 +32,7 @@ class CrmIntegrationRepositoryTest {
     void secretIsEncryptedBeforeItReachesTheDatabase() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         UUID expected = UUID.randomUUID();
-        when(jdbc.queryForObject(anyString(), any(ResultSetExtractor.class), any(Object[].class)))
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), any(Object[].class)))
                 .thenReturn(expected);
 
         CrmIntegrationRepository repository = new CrmIntegrationRepository(jdbc, cipher);
@@ -49,7 +49,7 @@ class CrmIntegrationRepositoryTest {
     @Test
     void saveIsUpsertByOwnerAndKind() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        when(jdbc.queryForObject(anyString(), any(ResultSetExtractor.class), any(Object[].class)))
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), any(Object[].class)))
                 .thenReturn(UUID.randomUUID());
 
         new CrmIntegrationRepository(jdbc, cipher).save(OWNER, "bitrix24", "https://p", "w",
@@ -120,13 +120,13 @@ class CrmIntegrationRepositoryTest {
 
     private static Object[] captureSaveArguments(JdbcTemplate jdbc) {
         org.mockito.ArgumentCaptor<Object[]> captor = org.mockito.ArgumentCaptor.forClass(Object[].class);
-        verify(jdbc).queryForObject(anyString(), any(ResultSetExtractor.class), captor.capture());
+        verify(jdbc).query(anyString(), any(ResultSetExtractor.class), captor.capture());
         return captor.getValue();
     }
 
     private static String captureSaveSql(JdbcTemplate jdbc) {
         org.mockito.ArgumentCaptor<String> captor = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(jdbc).queryForObject(captor.capture(), any(ResultSetExtractor.class), any(Object[].class));
+        verify(jdbc).query(captor.capture(), any(ResultSetExtractor.class), any(Object[].class));
         return captor.getValue();
     }
 
