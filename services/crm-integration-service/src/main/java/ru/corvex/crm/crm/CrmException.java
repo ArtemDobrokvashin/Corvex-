@@ -33,9 +33,13 @@ public class CrmException extends RuntimeException {
      * <p>{@code 429} и {@code 5xx} — временные: лимит или сбой на стороне CRM.
      * {@code 4xx} (кроме 429) — постоянные: повтор создаст те же дубли или
      * снова упрётся в ту же ошибку данных.</p>
+     *
+     * <p>Нулевой код — ответа не было вовсе (сеть, таймаут, см.
+     * {@link #transport}). Такая ошибка тоже временная, но проверять надо
+     * отдельно: {@code 0 >= 500} ложно.</p>
      */
     public boolean isRetryable() {
-        return statusCode == 429 || statusCode >= 500;
+        return statusCode == 0 || statusCode == 429 || statusCode >= 500;
     }
 
     /** Ошибка без ответа сервера (сеть, таймаут) — повторяемая. */

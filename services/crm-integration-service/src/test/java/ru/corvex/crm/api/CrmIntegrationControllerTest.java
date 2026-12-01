@@ -172,8 +172,11 @@ class CrmIntegrationControllerTest {
         }
 
         void add(UUID ownerId) {
-            integrations.put(INTEGRATION, new CrmIntegrationRepository.Integration(
-                    INTEGRATION, ownerId, "bitrix24", "https://p", "secret", "calendar", null, null));
+            // Ключ — владелец: у каждого свой UUID, иначе второе подключение
+            // затрёт первое в пределах одного теста
+            UUID id = ownerId.equals(OWNER) ? INTEGRATION : UUID.randomUUID();
+            integrations.put(id, new CrmIntegrationRepository.Integration(
+                    id, ownerId, "bitrix24", "https://p", "secret", "calendar", null, null));
         }
 
         @Override
