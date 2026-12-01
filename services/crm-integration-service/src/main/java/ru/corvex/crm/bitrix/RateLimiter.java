@@ -2,7 +2,6 @@ package ru.corvex.crm.bitrix;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -33,7 +32,6 @@ public class RateLimiter {
     private final AtomicLong nextFreeSlot = new AtomicLong(0);
     private final Sleeper sleeper;
 
-    @Autowired
     public RateLimiter(@Value("${corvex.crm.requests-per-second:2}") double requestsPerSecond) {
         this(requestsPerSecond, Thread::sleep);
     }

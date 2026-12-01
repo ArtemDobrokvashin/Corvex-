@@ -1,6 +1,5 @@
 package ru.corvex.crm.crm;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -32,7 +31,6 @@ public class CredentialCipher {
     private final SecretKeySpec key;
     private final SecureRandom random = new SecureRandom();
 
-    @Autowired
     public CredentialCipher(@Value("${corvex.crm.encryption-key:}") String base64Key) {
         this(decodeKey(base64Key));
     }

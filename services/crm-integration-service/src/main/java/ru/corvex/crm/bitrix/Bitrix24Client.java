@@ -2,7 +2,6 @@ package ru.corvex.crm.bitrix;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpRequestFactory;
@@ -34,7 +33,6 @@ public class Bitrix24Client {
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
 
-    @Autowired
     public Bitrix24Client(ObjectMapper objectMapper) {
         this(objectMapper, RestClient.builder().requestFactory(timeoutFactory()).build());
     }
