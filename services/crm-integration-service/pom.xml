@@ -62,7 +62,7 @@
                         <configuration>
                             <executable>bash</executable>
                             <arguments><argument>-c</argument>
-                                <argument>f=target/site/jacoco/jacoco.csv; if [ -f "$f" ]; then awk -F, 'NR&gt;1{c+=$9;m+=$8} END{printf "::error title=cov::%d/%d\n", c, c+m}' "$f"; sort -t, -k8 -nr "$f" | head -8 | awk -F, '{if ($8&gt;0) printf "::error title=miss::%s,%s: %s\n", $2, $3, $8}'; else echo "::error title=cov::no csv"; fi</argument></arguments>
+                                <argument>grep -l -E "FAILURE!|ERROR!" target/surefire-reports/*.txt 2&gt;/dev/null | while IFS= read -r f; do echo "::error title=file::$(basename $f)"; grep -E "&lt;&lt;&lt; (FAILURE|ERROR)!|expected:|CrmException|AssertionFailed" "$f" | head -12 | while IFS= read -r l; do echo "::error title=why::$l"; done; done; true</argument></arguments>
                         </configuration>
                     </execution>
                 </executions>
