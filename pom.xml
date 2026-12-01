@@ -31,6 +31,5 @@
         <module>services/web-gateway</module>
         <module>services/notification-service</module>
         <module>services/office-preview-service</module>
-        <module>services/crm-integration-service</module>
     </modules>
 </project>
