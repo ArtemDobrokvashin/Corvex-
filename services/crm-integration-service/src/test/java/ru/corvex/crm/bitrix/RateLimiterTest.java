@@ -25,7 +25,8 @@ class RateLimiterTest {
     @Test
     void consecutiveCallsRespectInterval() {
         List<Long> waits = new ArrayList<>();
-        // 2 запроса/сек = пауза 500 мс; тест не спит, а считает
+        // 2 запроса/сек = 500 мс на запрос. Тест не спит по-настоящему, поэтому
+        // время не идёт и «долг» копится: 500 мс, затем 1000 мс.
         RateLimiter limiter = new RateLimiter(2, waits::add);
 
         limiter.awaitSlot();
@@ -33,11 +34,8 @@ class RateLimiterTest {
         limiter.awaitSlot();
 
         assertEquals(2, waits.size());
-        // Подставной sleeper не спит, поэтому «долг» накапливается: паузы кратны
-        // интервалу. Главное — каждая не меньше 500 мс, а не пачка в один залп.
         assertTrue(waits.get(0) >= 450, "первая пауза около 500 мс, получено " + waits.get(0));
-        // Без накопления долга третья пауза была бы ~1000 мс (два интервала разом)
-        assertTrue(waits.get(1) <= 700, "паузы не удваиваются, получено " + waits.get(1));
+        assertTrue(waits.get(1) > waits.get(0), "вторая пауза длиннее: долг копится");
     }
 
     @Test

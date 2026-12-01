@@ -6,6 +6,8 @@ import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.jdbc.core.RowMapper;
 
 import java.sql.ResultSet;
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -30,53 +32,48 @@ class CrmIntegrationRepositoryTest {
 
     @Test
     void secretIsEncryptedBeforeItReachesTheDatabase() {
-        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        Capturing capturing = new Capturing();
         UUID expected = UUID.randomUUID();
-        when(jdbc.query(anyString(), any(ResultSetExtractor.class), any(Object[].class)))
-                .thenReturn(expected);
+        JdbcTemplate jdbc = capturing.jdbcReturning(expected);
 
-        CrmIntegrationRepository repository = new CrmIntegrationRepository(jdbc, cipher);
-        UUID id = repository.save(OWNER, "bitrix24", "https://p", "https://p/rest/1/secret",
-                "calendar", null, null);
+        UUID id = new CrmIntegrationRepository(jdbc, cipher)
+                .save(OWNER, "bitrix24", "https://p", "https://p/rest/1/secret", "calendar", null, null);
 
         assertEquals(expected, id);
-        Object[] args = captureSaveArguments(jdbc);
-        String stored = (String) args[4];
+        // Аргументы INSERT: id, owner, kind, baseUrl, secret, target, ownerType, ownerCrm
+        String stored = (String) capturing.args[4];
         assertFalse(stored.contains("secret"), "вебхук не должен лежать открытым");
         assertEquals("https://p/rest/1/secret", cipher.decrypt(stored));
     }
 
     @Test
     void saveIsUpsertByOwnerAndKind() {
-        JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        when(jdbc.query(anyString(), any(ResultSetExtractor.class), any(Object[].class)))
-                .thenReturn(UUID.randomUUID());
+        Capturing capturing = new Capturing();
+        JdbcTemplate jdbc = capturing.jdbcReturning(UUID.randomUUID());
 
-        new CrmIntegrationRepository(jdbc, cipher).save(OWNER, "bitrix24", "https://p", "w",
-                "calendar", null, null);
+        new CrmIntegrationRepository(jdbc, cipher)
+                .save(OWNER, "bitrix24", "https://p", "w", "calendar", null, null);
 
-        String sql = captureSaveSql(jdbc);
         // Без upsert перевыпуск вебхука в Битриксе упирался бы в уникальный
         // индекс (owner_id, kind) и падал с 500
-        assertTrue(sql.contains("ON CONFLICT (owner_id, kind) DO UPDATE"), sql);
-        assertTrue(sql.contains("RETURNING id"), sql);
+        assertTrue(capturing.sql.contains("ON CONFLICT (owner_id, kind) DO UPDATE"), capturing.sql);
+        assertTrue(capturing.sql.contains("RETURNING id"), capturing.sql);
     }
 
     @Test
     void linkIsInsertedWithConflictTolerance() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         CrmIntegrationRepository repository = new CrmIntegrationRepository(jdbc, cipher);
-        UUID integration = UUID.randomUUID();
-        UUID event = UUID.randomUUID();
 
-        repository.linkCreated(integration, event, "42");
+        repository.linkCreated(UUID.randomUUID(), UUID.randomUUID(), "42");
 
+        // Повторная доставка из RabbitMQ не должна создать вторую встречу
         String sql = captureUpdateSql(jdbc);
         assertTrue(sql.contains("ON CONFLICT (integration_id, event_id) DO NOTHING"), sql);
     }
 
     @Test
-    void disabledIntegrationsAreNotSelected() {
+    void onlyEnabledIntegrationsAreSelected() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         new CrmIntegrationRepository(jdbc, cipher).findEnabledForOwner(OWNER);
 
@@ -87,7 +84,6 @@ class CrmIntegrationRepositoryTest {
 
     @Test
     void repositoryReadsSecretThroughCipher() throws Exception {
-        // Декодированный секрет должен попасть в Integration.credentials() как есть
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         String encrypted = cipher.encrypt("https://p/rest/1/secret");
         RowMapper<?>[] captured = new RowMapper<?>[1];
@@ -104,7 +100,7 @@ class CrmIntegrationRepositoryTest {
             Object row = captured[0].mapRow(rs, 0);
             assertEquals("https://p/rest/1/secret",
                     ((CrmIntegrationRepository.Integration) row).credentials().secret());
-            return java.util.List.of(row);
+            return List.of(row);
         });
 
         new CrmIntegrationRepository(jdbc, cipher).findEnabled("bitrix24");
@@ -112,22 +108,28 @@ class CrmIntegrationRepositoryTest {
     }
 
     @Test
-    void secretInCredentialsIsMaskedInToString() {
+    void secretIsMaskedInCredentialsToString() {
         CrmIntegrationRepository.Integration integration = new CrmIntegrationRepository.Integration(
                 UUID.randomUUID(), OWNER, "bitrix24", "https://p", "supersecret", "calendar", null, null);
         assertFalse(integration.credentials().toString().contains("supersecret"));
     }
 
-    private static Object[] captureSaveArguments(JdbcTemplate jdbc) {
-        org.mockito.ArgumentCaptor<Object[]> captor = org.mockito.ArgumentCaptor.forClass(Object[].class);
-        verify(jdbc).query(anyString(), any(ResultSetExtractor.class), captor.capture());
-        return captor.getValue();
-    }
+    /** Запоминает SQL и аргументы вызова: ArgumentCaptor по varargs ненадёжен. */
+    private static final class Capturing {
+        private Object[] args;
+        private String sql;
 
-    private static String captureSaveSql(JdbcTemplate jdbc) {
-        org.mockito.ArgumentCaptor<String> captor = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(jdbc).query(captor.capture(), any(ResultSetExtractor.class), any(Object[].class));
-        return captor.getValue();
+        JdbcTemplate jdbcReturning(UUID id) {
+            JdbcTemplate jdbc = mock(JdbcTemplate.class);
+            when(jdbc.query(anyString(), any(ResultSetExtractor.class), any(Object[].class)))
+                    .thenAnswer(invocation -> {
+                        sql = invocation.getArgument(0);
+                        Object[] all = invocation.getArguments();
+                        args = Arrays.copyOfRange(all, 2, all.length);
+                        return id;
+                    });
+            return jdbc;
+        }
     }
 
     private static String captureUpdateSql(JdbcTemplate jdbc) {
