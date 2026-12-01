@@ -26,7 +26,7 @@ PROJECT_NAME="corvex"
 FORCE=0
 RESTORE_CONFIG=0
 DATA_ONLY=0
-DATABASES=(auth_db admin_db mail_db chat_db)
+DATABASES=(auth_db admin_db mail_db chat_db crm_db)
 
 usage() {
   sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'

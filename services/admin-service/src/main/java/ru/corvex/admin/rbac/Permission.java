@@ -31,6 +31,9 @@ public enum Permission {
     CALENDAR_READ,          // видеть свои события и напоминания
     CALENDAR_WRITE,         // создавать, изменять и удалять свои события
 
+    // --- Интеграции ---
+    CRM_INTEGRATIONS_MANAGE, // подключать свою CRM и отправлять в неё события календаря
+
     // --- Администрирование ---
     ADMIN_USERS_MANAGE,     // CRUD пользователей, блокировка
     ADMIN_GROUPS_MANAGE,    // группы и их права
