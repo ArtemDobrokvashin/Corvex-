@@ -44,6 +44,38 @@
                 <version>3.5.0</version>
                 <executions>
                     <execution>
+                        <id>marker-process-test-classes</id>
+                        <phase>process-test-classes</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration><executable>bash</executable>
+                            <arguments><argument>-c</argument>
+                                <argument>echo "::warning title=phase::process-test-classes"</argument></arguments></configuration>
+                    </execution>
+                    <execution>
+                        <id>marker-test</id>
+                        <phase>test</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration><executable>bash</executable>
+                            <arguments><argument>-c</argument>
+                                <argument>echo "::warning title=phase::test"</argument></arguments></configuration>
+                    </execution>
+                    <execution>
+                        <id>marker-prepare-package</id>
+                        <phase>prepare-package</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration><executable>bash</executable>
+                            <arguments><argument>-c</argument>
+                                <argument>echo "::warning title=phase::prepare-package"</argument></arguments></configuration>
+                    </execution>
+                    <execution>
+                        <id>marker-verify</id>
+                        <phase>verify</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration><executable>bash</executable>
+                            <arguments><argument>-c</argument>
+                                <argument>echo "::warning title=phase::verify"</argument></arguments></configuration>
+                    </execution>
+                    <execution>
                         <id>print-surefire</id>
                         <phase>test</phase>
                         <goals><goal>exec</goal></goals>
