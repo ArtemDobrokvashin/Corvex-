@@ -48,16 +48,7 @@
                         <configuration>
                             <executable>bash</executable>
                             <arguments><argument>-c</argument>
-                                <argument>python3 - &lt;&lt;'EOF'
-import csv
-rows=list(csv.DictReader(open('target/site/jacoco/jacoco.csv')))
-tot=sum(int(r['LINE_COVERED'])+int(r['LINE_MISSED']) for r in rows)
-cov=sum(int(r['LINE_COVERED']) for r in rows)
-print(f"::error title=coverage::lines {cov}/{tot} = {100*cov/tot:.1f}%")
-for r in sorted(rows,key=lambda r:int(r['LINE_MISSED']),reverse=True)[:12]:
-    m=int(r['LINE_MISSED']); c=int(r['LINE_COVERED'])
-    if m: print(f"::error title=miss::{r['PACKAGE'][-28:]}.{r['CLASS']} missed={m} covered={c}")
-EOF</argument></arguments>
+                                <argument>ls -la target/site/jacoco 2&gt;&amp;1 | head -5 | while IFS= read -r l; do echo "::error title=ls::$l"; done; head -3 target/site/jacoco/jacoco.csv 2&gt;&amp;1 | while IFS= read -r l; do echo "::error title=csv::$l"; done; true</argument></arguments>
                         </configuration>
                     </execution>
                 </executions>
