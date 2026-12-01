@@ -36,6 +36,65 @@
     <build>
         <plugins>
             <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
+            <!-- ВРЕМЕННО, диагностика фаз: логи CI недоступны, аннотации доступны -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.5.0</version>
+                <executions>
+                    <execution>
+                        <id>marker-validate</id>
+                        <phase>validate</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <executable>bash</executable>
+                            <arguments><argument>-c</argument>
+                                <argument>echo "::error title=phase::validate reached"</argument></arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>marker-compile</id>
+                        <phase>compile</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <executable>bash</executable>
+                            <arguments><argument>-c</argument>
+                                <argument>echo "::error title=phase::compile reached"</argument></arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>marker-test-compile</id>
+                        <phase>test-compile</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <executable>bash</executable>
+                            <arguments><argument>-c</argument>
+                                <argument>echo "::error title=phase::test-compile reached"</argument></arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>marker-test</id>
+                        <phase>test</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <executable>bash</executable>
+                            <arguments><argument>-c</argument>
+                                <argument>echo "::error title=phase::test reached"</argument></arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>marker-package</id>
+                        <phase>package</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <executable>bash</executable>
+                            <arguments><argument>-c</argument>
+                                <argument>echo "::error title=phase::package reached"</argument></arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
             <plugin>
                 <groupId>org.jacoco</groupId><artifactId>jacoco-maven-plugin</artifactId><version>0.8.16</version>
                 <executions>
