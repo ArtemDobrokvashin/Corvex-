@@ -35,7 +35,7 @@ class Bitrix24AdapterTest {
     }
 
     @Test
-    void createsCalendarEventAndReturnsId() {
+    void createsCalendarEventAndReturnsId() throws Exception {
         client.nextResult = mapper.readTree("{\"result\":{\"id\":\"777\"}}");
 
         String id = adapter.create(IntegrationCredentials.calendar("https://p.bitrix24.ru", "webhook"),
@@ -84,7 +84,7 @@ class Bitrix24AdapterTest {
     }
 
     @Test
-    void activityModeUsesCrmActivityMethodAndOwner() {
+    void activityModeUsesCrmActivityMethodAndOwner() throws Exception {
         client.nextResult = mapper.readTree("{\"result\":99}");
         IntegrationCredentials credentials =
                 new IntegrationCredentials("https://p.bitrix24.ru", "webhook", "activity", 2, "42");
@@ -97,7 +97,7 @@ class Bitrix24AdapterTest {
     }
 
     @Test
-    void updateSendsIdAndDeleteSendsOnlyId() {
+    void updateSendsIdAndDeleteSendsOnlyId() throws Exception {
         IntegrationCredentials credentials = IntegrationCredentials.calendar("https://p.bitrix24.ru", "webhook");
         client.nextResult = mapper.readTree("{\"result\":true}");
 
@@ -111,7 +111,7 @@ class Bitrix24AdapterTest {
     }
 
     @Test
-    void missingIdInResponseIsServerError() {
+    void missingIdInResponseIsServerError() throws Exception {
         client.nextResult = mapper.readTree("{\"result\":{}}");
         CrmException error = assertThrows(CrmException.class,
                 () -> adapter.create(IntegrationCredentials.calendar("https://p.bitrix24.ru", "w"),
@@ -129,7 +129,7 @@ class Bitrix24AdapterTest {
     }
 
     @Test
-    void rateLimiterIsAskedBeforeEveryCall() {
+    void rateLimiterIsAskedBeforeEveryCall() throws Exception {
         client.nextResult = mapper.readTree("{\"result\":1}");
         List<Long> waits = new ArrayList<>();
         Bitrix24Adapter limited = new Bitrix24Adapter(client, new RateLimiter(2, waits::add));
