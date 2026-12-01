@@ -32,11 +32,10 @@ flowchart TB
         CHAT["chat-service :8088<br/>STOMP"]
         CFILE["chat-file-service :8089<br/>файлы чата и диск"]
         NOTIF["notification-service :8091<br/>алерты и напоминания"]
-        CRM["crm-integration-service :8093<br/>события календаря в CRM"]
     end
 
     subgraph Data["Данные (сеть data, внутренняя)"]
-        PG[("PostgreSQL 16<br/>auth · admin · mail · chat · crm")]
+        PG[("PostgreSQL 16<br/>auth · admin · mail · chat")]
         REDIS[("Redis 7<br/>сессии · rate limit")]
         MQ{{"RabbitMQ 4.3<br/>AMQP + STOMP relay"}}
         ES[("Elasticsearch<br/>поиск")]
@@ -91,7 +90,6 @@ flowchart TB
 | `chat-service` | 8088 | `chat_db` | комнаты, сообщения, реакции, STOMP, presence |
 | `chat-file-service` | 8089 | ФС | файлы чата и личный диск `/api/v1/drive/**` на общем CAS |
 | `notification-service` | 8091 | — | email-алерты Alertmanager, напоминания календаря |
-| `crm-integration-service` | 8093 | `crm_db` | передача событий календаря в Битрикс24 и другие CRM; лимит 2 запроса/сек, связки для дедупликации |
 | `office-preview-service` | 8092 | кэш на томе | внутренний конвертер Office → PDF (профиль `office-preview`, наружу не публикуется) |
 
 Отдельно: `alert-relay` (Python, non-root) — внешние каналы алертов; `james` в профиле
@@ -222,7 +220,7 @@ frontend/src/
 | Выпуск JWT, TTL, claims | `services/auth-service/.../security/TokenService.java` |
 | TOTP по RFC 6238 | `services/auth-service/.../security/TotpService.java` |
 | Проверка JWT в gateway | `services/web-gateway/.../security/GatewaySecurityConfig.java` |
-| Каталог 28 прав | `services/admin-service/.../rbac/Permission.java` |
+| Каталог 27 прав | `services/admin-service/.../rbac/Permission.java` |
 | Union прав групп и 6 ролей | `services/admin-service/.../rbac/EffectivePermissionService.java` |
 | Приём SMTP и anti-open-relay | `services/mail-smtp-service/.../server/InboundMessageHandlerFactory.java` |
 | Maildir и CAS | `services/mail-storage-service/.../storage/MaildirStorage.java` |

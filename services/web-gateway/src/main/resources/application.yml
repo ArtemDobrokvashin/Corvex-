@@ -69,15 +69,6 @@ spring:
             - id: admin
               uri: http://admin-service:8090
               predicates: [Path=/api/v1/admin/**]
-            - id: crm
-              # Настройка подключения CRM (Битрикс24). Отдельный сервис: внешний
-              # API имеет свои лимиты и сбои, и они не должны тормозить календарь.
-              uri: http://crm-integration-service:8093
-              # Заголовок подставляем из подписи токена, а не из запроса клиента:
-              # иначе любой мог бы выбрать чужой идентификатор владельца.
-              filters:
-                - AddRequestHeader=X-Corvex-User-Id, "#{principal.subject}"
-              predicates: ["Path=/api/v1/crm,/api/v1/crm/**"]
           default-filters:
             - AddRequestHeader=X-Request-Id, ${HOSTNAME:gateway}
             - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials RETAIN_FIRST

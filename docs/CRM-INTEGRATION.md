@@ -224,24 +224,6 @@ CalendarEvent  ──▶  CrmEvent (наш внутренний формат)
 
 Этапы 1–2 дают то, что можно показать клиенту. Дальше — по спросу.
 
-### Что уже сделано (этап 1 и вход этапа 2)
-
-| Что | Где |
-|---|---|
-| Отдельный сервис, порт 8093, своя база `crm_db` | `services/crm-integration-service/` |
-| Публикация `calendar.event.created/updated/deleted` после коммита | `services/mail-storage-service/.../calendar/CalendarCrmPublisher.java` |
-| Внутренний формат события и интерфейс адаптера | `services/crm-integration-service/.../crm/CrmEvent.java`, `CrmAdapter.java` |
-| Адаптер Битрикс24: календарь портала и активность в карточке | `.../bitrix/Bitrix24Adapter.java` |
-| Лимит 2 запроса/сек на портал | `.../bitrix/RateLimiter.java` |
-| Таблицы подключений и связок, шифрование вебхука | `src/main/resources/db/migration/V1__crm_integration.sql` |
-| Настройка подключения из веба | `POST /api/v1/crm`, право `CRM_INTEGRATIONS_MANAGE` |
-
-Проверено тестами (без живого портала): сборка запросов к `calendar.event.*` и
-`crm.activity.*`, разбор ошибок `QUERY_LIMIT_EXCEEDED` → 429, дедупликация по
-связке, отложенная публикация после коммита, отказ стартовать без ключа
-шифрования. Не проверено: поведение настоящего портала (см. раздел 9) и
-наличие `calendar.event.*` на бесплатном тарифе.
-
 ---
 
 ## 9. Что проверить на живом портале (я этого не проверял)

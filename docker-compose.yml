@@ -499,22 +499,6 @@ services:
       CORVEX_CALENDAR_FROM: ${CORVEX_CALENDAR_FROM:-corvex-calendar@company.local}
     depends_on: { rabbitmq: { condition: service_healthy }, admin-service: { condition: service_started } }
 
-  # Коннектор к внешним CRM (Битрикс24, затем amoCRM). Отдельный сервис, а не
-  # модуль в mail-storage: внешний API имеет свои лимиты и свои сбои, и они не
-  # должны тормозить календарь. Порты наружу не публикуются — доступ только
-  # через gateway.
-  crm-integration-service:
-    <<: *java-common
-    build: ./services/crm-integration-service
-    environment:
-      <<: *common-env
-      # Ключ шифрования секретов подключений (base64, 32 байта). Без него сервис
-      # не стартует — хранить вебхук клиентской CRM открытым нельзя.
-      CORVEX_CRM_ENCRYPTION_KEY: ${CORVEX_CRM_ENCRYPTION_KEY:?Set CORVEX_CRM_ENCRYPTION_KEY in .env}
-      # Битрикс24: 2 запроса/сек на обычном тарифе, 5 на Enterprise
-      CORVEX_CRM_REQUESTS_PER_SECOND: ${CORVEX_CRM_REQUESTS_PER_SECOND:-2}
-    depends_on: { rabbitmq: { condition: service_healthy }, postgres: { condition: service_healthy } }
-
   # Внутренний конвертер Office → PDF. Отдельный профиль: образ тянет LibreOffice
   # (~1 ГБ) и нужен не всем стендам. Публичного маршрута нет — gateway его не знает,
   # порты наружу не публикуются. Сеть internal: конвертеру не нужен egress.

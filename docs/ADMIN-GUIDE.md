@@ -43,14 +43,13 @@ palette используют то же правило, что и навигац�
 **объединение прав всех его групп**. Запрещающих правил нет сознательно: чтобы ограничить
 доступ, нужно не выдать право.
 
-Всего 28 прав в семи областях:
+Всего 27 прав в шести областях:
 
 | Область | Права |
 |---|---|
 | Почта | `MAIL_READ_OWN`, `MAIL_SEND_INTERNAL`, `MAIL_SEND_EXTERNAL`, `MAIL_MANAGE_FOLDERS`, `MAIL_EXTERNAL_ACCOUNTS`, `MAIL_BULK_SEND`, `MAIL_DELEGATE_ACCESS`, `MAIL_EXPORT` |
 | Чат | `CHAT_READ`, `CHAT_WRITE`, `CHAT_CREATE_GROUP`, `CHAT_CREATE_CHANNEL`, `CHAT_MODERATE`, `CHAT_SEND_FILES`, `CHAT_VOICE_VIDEO` |
 | Календарь | `CALENDAR_READ`, `CALENDAR_WRITE` |
-| Интеграции | `CRM_INTEGRATIONS_MANAGE` — подключить свою CRM и отправлять в неё события календаря |
 | Администрирование | `ADMIN_USERS_MANAGE`, `ADMIN_GROUPS_MANAGE`, `ADMIN_QUOTAS_MANAGE`, `ADMIN_SECURITY_POLICY`, `ADMIN_MAIL_POLICY`, `ADMIN_SERVER_CONFIG`, `ADMIN_BACKUP` |
 | Аналитика | `ANALYTICS_VIEW_OWN_UNIT`, `ANALYTICS_VIEW_COMPANY` |
 | Аудит | `AUDIT_VIEW` |
