@@ -15,6 +15,7 @@
 | Сделать тестовый стенд на загрузочном USB-носителе | [`USB-LINUX.md`](USB-LINUX.md) |
 | Понять, как устроена система внутри | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 | Работать с API, писать интеграцию | [`API.md`](API.md), [`api/`](api/) |
+| Подключить CRM (Битрикс24, amoCRM): как отдавать события календаря | [`CRM-INTEGRATION.md`](CRM-INTEGRATION.md) |
 | Разобраться в почтовом контуре (SMTP, IMAP, POP3, James, внешние ящики) | [`MAIL.md`](MAIL.md) |
 | Переехать с другого сервиса и понять, что переносится | [`MIGRATION.md`](MIGRATION.md) (предложение) |
 | Научиться пользоваться почтой, чатом, календарём и файлами | [`USER-GUIDE.md`](USER-GUIDE.md) |
