@@ -61,7 +61,7 @@
                         <configuration>
                             <executable>bash</executable>
                             <arguments><argument>-c</argument>
-                                <argument>mvn -B -o -q compiler:compile -Dmaven.compiler.failOnError=false &gt; /tmp/jc.txt 2&gt;&amp;1; grep -A3 "^\[ERROR\]" /tmp/jc.txt | head -60 | while IFS= read -r l; do echo "::error title=javac::$l"; done; true</argument></arguments>
+                                <argument>mvn -B -o -q compiler:testCompile -Dmaven.compiler.failOnError=false &gt; /tmp/tc.txt 2&gt;&amp;1; grep -A3 "^\[ERROR\]" /tmp/tc.txt | head -60 | while IFS= read -r l; do echo "::error title=testcompile::$l"; done; echo "::warning title=testcompile::done"</argument></arguments>
                         </configuration>
                     </execution>
                 </executions>
