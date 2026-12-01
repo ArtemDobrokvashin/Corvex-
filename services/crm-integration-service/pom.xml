@@ -44,7 +44,7 @@
                 <executions>
                     <execution>
                         <id>coverage</id>
-                        <phase>verify</phase>
+                        <phase>test</phase>
                         <goals><goal>exec</goal></goals>
                         <configuration>
                             <executable>python3</executable>
