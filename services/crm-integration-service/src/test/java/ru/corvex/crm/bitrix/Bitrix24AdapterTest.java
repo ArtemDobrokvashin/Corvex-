@@ -222,7 +222,8 @@ class Bitrix24AdapterTest {
             calls++;
             lastMethod = method;
             lastParams = params;
-            return nextResult;
+            // Как настоящий клиент: наружу отдаётся поле result, а не конверт
+            return nextResult == null ? null : nextResult.path("result");
         }
     }
 }
