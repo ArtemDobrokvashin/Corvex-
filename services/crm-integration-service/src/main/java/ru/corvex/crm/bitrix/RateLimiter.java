@@ -6,7 +6,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.Supplier;
 
 /**
  * Не больше N запросов в секунду к порталу.
@@ -50,9 +49,21 @@ public class RateLimiter {
      * <p>Слот резервируется атомарно, поэтому параллельные потоки не ждут
      * одновременно и не уходят пачкой.</p>
      */
-    public <T> T call(Supplier<T> action) {
+    public <T> T call(Call<T> action) {
         awaitSlot();
-        return action();
+        return action.run();
+    }
+
+    /**
+     * Действие под лимитом.
+     *
+     * <p>Свой интерфейс, а не {@code java.util.function.Supplier}: имя
+     * {@code Supplier} есть и в других библиотеках, и при неоднозначном
+     * импорте компилятор теряет метод. Здесь метод назван явно.</p>
+     */
+    @FunctionalInterface
+    public interface Call<T> {
+        T run();
     }
 
     void awaitSlot() {

@@ -36,8 +36,7 @@
     <build>
         <plugins>
             <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
-            <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId>
-                <configuration><testFailureIgnore>true</testFailureIgnore></configuration></plugin>
+            <!-- ВРЕМЕННО, диагностика -->
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
@@ -50,49 +49,7 @@
                         <configuration>
                             <executable>bash</executable>
                             <arguments><argument>-c</argument>
-                                <argument>mvn -B -o -X compiler:compile 2&gt;&amp;1 | grep -E "^\[DEBUG\] Classpath:|^\[DEBUG\]   " | head -60 | while IFS= read -r l; do echo "::error title=cp::$l"; done; grep -c "" /dev/null; true</argument></arguments>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>marker-process-test-classes</id>
-                        <phase>process-test-classes</phase>
-                        <goals><goal>exec</goal></goals>
-                        <configuration><executable>bash</executable>
-                            <arguments><argument>-c</argument>
-                                <argument>echo "::warning title=phase::process-test-classes"</argument></arguments></configuration>
-                    </execution>
-                    <execution>
-                        <id>marker-test</id>
-                        <phase>test</phase>
-                        <goals><goal>exec</goal></goals>
-                        <configuration><executable>bash</executable>
-                            <arguments><argument>-c</argument>
-                                <argument>echo "::warning title=phase::test"</argument></arguments></configuration>
-                    </execution>
-                    <execution>
-                        <id>marker-prepare-package</id>
-                        <phase>prepare-package</phase>
-                        <goals><goal>exec</goal></goals>
-                        <configuration><executable>bash</executable>
-                            <arguments><argument>-c</argument>
-                                <argument>echo "::warning title=phase::prepare-package"</argument></arguments></configuration>
-                    </execution>
-                    <execution>
-                        <id>marker-verify</id>
-                        <phase>verify</phase>
-                        <goals><goal>exec</goal></goals>
-                        <configuration><executable>bash</executable>
-                            <arguments><argument>-c</argument>
-                                <argument>echo "::warning title=phase::verify"</argument></arguments></configuration>
-                    </execution>
-                    <execution>
-                        <id>print-surefire</id>
-                        <phase>test</phase>
-                        <goals><goal>exec</goal></goals>
-                        <configuration>
-                            <executable>bash</executable>
-                            <arguments><argument>-c</argument>
-                                <argument>for f in target/surefire-reports/*.txt; do [ -e "$f" ] || continue; grep -E "Tests run:.*(Failures: [1-9]|Errors: [1-9])" "$f" | while IFS= read -r l; do echo "::error title=$(basename $f)::$l"; done; done; true</argument></arguments>
+                                <argument>mvn -B -o -q compiler:compile -Dmaven.compiler.failOnError=false &gt; /tmp/jc.txt 2&gt;&amp;1; grep -A3 "^\[ERROR\]" /tmp/jc.txt | head -60 | while IFS= read -r l; do echo "::error title=javac::$l"; done; true</argument></arguments>
                         </configuration>
                     </execution>
                 </executions>
@@ -104,7 +61,7 @@
                     <execution><goals><goal>prepare-agent</goal></goals></execution>
                     <execution><id>report</id><phase>verify</phase><goals><goal>report</goal><goal>check</goal></goals>
                         <configuration><rules><rule><element>BUNDLE</element><limits>
-                            <limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>0.0</minimum></limit>
+                            <limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>0.70</minimum></limit>
                         </limits></rule></rules></configuration>
                     </execution>
                 </executions>
