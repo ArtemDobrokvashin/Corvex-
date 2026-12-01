@@ -171,7 +171,7 @@ class Bitrix24AdapterTest {
 
     @Test
     void extractsIdFromDifferentShapes() {
-        assertEquals("5", Bitrix24Adapter.extractId(mapper.numberNode(5)));
+        assertEquals("5", Bitrix24Adapter.extractId(mapper.getNodeFactory().numberNode(5)));
         assertEquals("5", Bitrix24Adapter.extractId(mapper.getNodeFactory().textNode("5")));
         assertEquals("9", Bitrix24Adapter.extractId(mapper.valueToTree(Map.of("id", 9))));
         assertEquals(null, Bitrix24Adapter.extractId(mapper.valueToTree(Map.of())));
