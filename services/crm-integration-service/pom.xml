@@ -36,43 +36,13 @@
     <build>
         <plugins>
             <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
-            <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId>
-                <configuration><testFailureIgnore>true</testFailureIgnore></configuration></plugin>
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>exec-maven-plugin</artifactId>
-                <version>3.5.0</version>
-                <executions>
-                    <execution>
-                        <id>tc</id>
-                        <phase>process-test-sources</phase>
-                        <goals><goal>exec</goal></goals>
-                        <configuration>
-                            <executable>bash</executable>
-                            <arguments><argument>-c</argument>
-                                <argument>mvn -B -o -q compiler:testCompile -Dmaven.compiler.failOnError=false &gt; /tmp/tc.txt 2&gt;&amp;1; grep -A3 "^\[ERROR\]" /tmp/tc.txt | head -60 | while IFS= read -r l; do echo "::error title=tc::$l"; done; true</argument></arguments>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>report-tests</id>
-                        <phase>test</phase>
-                        <goals><goal>exec</goal></goals>
-                        <configuration>
-                            <executable>bash</executable>
-                            <arguments><argument>-c</argument>
-                                <argument>for f in target/surefire-reports/*.txt; do [ -e "$f" ] || continue; grep -A4 -E "&lt;&lt;&lt; (FAILURE|ERROR)" "$f" | head -30 | while IFS= read -r l; do echo "::error title=$(basename $f)::$l"; done; done; true</argument></arguments>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-
             <plugin>
                 <groupId>org.jacoco</groupId><artifactId>jacoco-maven-plugin</artifactId><version>0.8.16</version>
                 <executions>
                     <execution><goals><goal>prepare-agent</goal></goals></execution>
                     <execution><id>report</id><phase>verify</phase><goals><goal>report</goal><goal>check</goal></goals>
                         <configuration><rules><rule><element>BUNDLE</element><limits>
-                            <limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>0.0</minimum></limit>
+                            <limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>0.70</minimum></limit>
                         </limits></rule></rules></configuration>
                     </execution>
                 </executions>
