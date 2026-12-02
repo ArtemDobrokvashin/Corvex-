@@ -187,6 +187,12 @@ fun WebShellScreen(
                 useWideViewPort = true
                 loadWithOverviewMode = true
                 mediaPlaybackRequiresUserGesture = true
+                // Крупный шрифт в настройках Android должен работать и здесь:
+                // в приложении нет браузерного масштаба, и без этой строки
+                // текст мельче, чем человек выбрал на этом же телефоне.
+                textZoom = ShellAppearance.textZoomFor(
+                    context.resources.configuration.fontScale
+                )
             }
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,

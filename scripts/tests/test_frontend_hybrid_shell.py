@@ -74,5 +74,20 @@ class HybridShellVariantTest(unittest.TestCase):
         )
 
 
+class ShellAppearanceWiringTest(unittest.TestCase):
+    """Масштаб текста из настроек Android должен доходить до WebView.
+
+    Без `textZoom` приложение игнорирует выбор человека в системных
+    настройках: он увеличил шрифт потому, что мелкий не читает, — и получил
+    мелкий текст в почте. Свой ползунок в приложении этого не заменяет.
+    """
+
+    def test_webview_uses_the_system_font_scale(self):
+        screen = (SHELL_KT / 'WebShellScreen.kt').read_text(encoding='utf-8')
+        self.assertIn('textZoom =', screen, 'WebView не учитывает системный масштаб текста')
+        self.assertIn('fontScale', screen, 'масштаб должен браться из конфигурации, а не быть константой')
+        self.assertIn('ShellAppearance.textZoomFor', screen)
+
+
 if __name__ == '__main__':
     unittest.main()
