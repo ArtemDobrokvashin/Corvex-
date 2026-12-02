@@ -8,12 +8,14 @@
     <!-- Скачивание вложения: файл уже лежит в «Загрузках». -->
     <string name="shell_saved_to_downloads">Сохранено в «Загрузки»: %1$s</string>
     <string name="shell_save_failed">Не удалось сохранить файл: %1$s</string>
+    <!-- Повторная загрузка после ошибки сети или падения рендерера. -->
+    <string name="shell_retry">Повторить</string>
     <!-- Android 8–9: без разрешения на запись файл не сохранится. -->
     <string name="shell_storage_denied">Нет доступа к «Загрузкам» — разрешите запись в настройках приложения</string>
     <!-- Скачивание по ссылке сервера: файл качает системный менеджер. -->
     <string name="shell_download_started">Скачивается: %1$s (смотреть в «Загрузках»)</string>
-    <!-- Печать: window.print() в WebView не реализован. -->
-    <string name="shell_print_unavailable">Печать в приложении пока недоступна — откройте письмо в браузере</string>
+    <!-- Печать: печатает нативная часть через PrintManager; на урезанных сборках службы печати нет. -->
+    <string name="shell_print_unavailable">Печать недоступна: на устройстве нет службы печати</string>
     <string name="shell_action_unavailable">Это действие пока недоступно в приложении</string>
     <!-- Заголовок системного выбора файла для «скрепки». -->
     <string name="shell_file_picker_title">Выберите файл</string>

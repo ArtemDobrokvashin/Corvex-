@@ -13,12 +13,17 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -107,6 +113,15 @@ fun WebShellScreen(
     var loading by rememberSaveable { mutableStateOf(true) }
     var failed by rememberSaveable { mutableStateOf(false) }
 
+    // Поколение WebView. Система может убить рендерер при нехватке памяти:
+    // после этого WebView нерабочий навсегда (`onRenderProcessGone`), и без
+    // пересоздания экран остаётся белым до перезапуска приложения. Смена
+    // поколения пересоздаёт WebView — это единственный корректный выход.
+    var webViewGeneration by rememberSaveable { mutableIntStateOf(0) }
+    // Почему WebView пересоздаётся: после падения рендерера reload() на мёртвом
+    // экземпляре ничего не делает, поэтому «Повторить» обязано создать новый.
+    var rendererCrashed by rememberSaveable { mutableStateOf(false) }
+
     val startUrl = remember(serverUrl, path) { shellUrlFor(serverUrl, path) }
     val host = remember(serverUrl) { Uri.parse(serverUrl).host ?: serverUrl }
 
@@ -158,7 +173,7 @@ fun WebShellScreen(
         )
     }
 
-    val webView = remember {
+    val webView = remember(webViewGeneration) {
         WebView(context).apply {
             settings.apply {
                 javaScriptEnabled = true
@@ -243,7 +258,29 @@ fun WebShellScreen(
                     if (request.isForMainFrame) {
                         loading = false
                         failed = true
+                        // Сервер недоступен, но рендерер жив: пересоздавать
+                        // WebView незачем, достаточно перезагрузить адрес.
+                        rendererCrashed = false
                     }
+                }
+
+                /**
+                 * Рендерер убит системой (обычно нехватка памяти).
+                 *
+                 * <p>Вернуть `false` значит разрешить WebView «перезагрузить»
+                 * страницу самостоятельно — на практике он показывает белый
+                 * экран, потому что процесс уже мёртв. Честнее пересоздать
+                 * WebView: смена поколения делает это ниже. Возвращаем
+                 * `true` и снимаем полосу загрузки.</p>
+                 */
+                override fun onRenderProcessGone(
+                    view: WebView,
+                    detail: RenderProcessGoneDetail
+                ): Boolean {
+                    loading = false
+                    failed = true
+                    rendererCrashed = true
+                    return true
                 }
 
                 /** Возврат по истории SPA: `pushState` не вызывает onPageStarted. */
@@ -253,6 +290,31 @@ fun WebShellScreen(
                     view.evaluateJavascript(ShellDownloadScript.HOOK, null)
                 }
             }
+        }
+    }
+
+    /**
+     * Повторить загрузку после ошибки.
+     *
+     * <p>Если WebView ещё живой — просто перезагружаем адрес раздела: это
+     * дешевле, чем создавать WebView заново, и сохраняет cookie. Если же
+     * ошибка пришла от мёртвого рендерера, `reload()` не поможет — тогда
+     * меняем поколение и получаем новый WebView.</p>
+     */
+    fun retry() {
+        failed = false
+        loading = true
+        if (rendererCrashed) {
+            // Рендерер мёртв: reload() на таком экземпляре не работает, нужен
+            // новый WebView. Поколение входит в ключ remember.
+            rendererCrashed = false
+            webViewGeneration++
+            return
+        }
+        try {
+            webView.loadUrl(startUrl)
+        } catch (e: Exception) {
+            webViewGeneration++
         }
     }
 
@@ -306,17 +368,28 @@ fun WebShellScreen(
         }
 
         if (failed) {
-            Text(
-                // Строки в ресурсах, а не в коде: приложение локализуется
-                // через values-*, а проверяет их test_android_resources.
-                text = stringResource(R.string.shell_server_unavailable, serverUrl) +
-                    "\n" + stringResource(R.string.shell_server_unavailable_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = CorvexColors.Ink,
+            Column(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .padding(24.dp)
-            )
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    // Строки в ресурсах, а не в коде: приложение локализуется
+                    // через values-*, а проверяет их test_android_resources.
+                    text = stringResource(R.string.shell_server_unavailable, serverUrl) +
+                        "\n" + stringResource(R.string.shell_server_unavailable_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = CorvexColors.Ink
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                // Без кнопки единственный выход — уйти из раздела и вернуться,
+                // то есть знать про такую возможность. Кнопка «Повторить» —
+                // дешёвая альтернатива этому знанию.
+                Button(onClick = { retry() }) {
+                    Text(stringResource(R.string.shell_retry))
+                }
+            }
         }
     }
 }
