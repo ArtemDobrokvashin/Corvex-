@@ -76,6 +76,15 @@ class ShareTargetTest(unittest.TestCase):
         self.assertIn('__corvexShareReady', share)
         self.assertIn('__corvexShareReady', page)
 
+    def test_second_share_is_delivered_without_a_reload(self):
+        # Второе «Поделиться» при открытом приложении не перезагружает
+        # документ: доставка, привязанная только к onPageFinished, ждала бы
+        # следующей навигации.
+        screen = (SHELL / 'WebShellScreen.kt').read_text(encoding='utf-8')
+        self.assertIn('LaunchedEffect(pendingShare', screen)
+        self.assertIn('deliveredShare', screen, 'без отметки о доставке файл уедет дважды')
+        self.assertIn('pageLoaded', screen, 'до загрузки документа evaluateJavascript попадает в about:blank')
+
     def test_activity_reads_the_intent_and_clears_it(self):
         activity = ACTIVITY.read_text(encoding='utf-8')
         self.assertIn('ACTION_SEND_MULTIPLE', activity)

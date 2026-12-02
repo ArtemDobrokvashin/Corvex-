@@ -121,6 +121,14 @@ fun WebShellScreen(
         ShellSharePayload.of(sharedFileUris, names)
     }
 
+    // Что уже отдано странице. Без этого один и тот же файл уехал бы дважды:
+    // доставка идёт и при появлении файлов, и после загрузки документа.
+    var deliveredShare by remember { mutableStateOf<String?>(null) }
+    val shareToDeliver by rememberUpdatedState(pendingShare)
+    // Документ загружен. До этого `evaluateJavascript` попадает в about:blank:
+    // событие ушло бы в пустоту, а настоящая страница его уже не получит.
+    var pageLoaded by remember { mutableStateOf(false) }
+
     // Кнопка «назад» на телефоне должна ходить по истории веба, а не сразу
     // закрывать приложение: после «Чаты → Комната» ожидание — вернуться в чаты.
     var canGoBack by rememberSaveable { mutableStateOf(false) }
@@ -227,26 +235,7 @@ fun WebShellScreen(
 
             val shellBridge = WebShellBridge(
                 onLogout = { currentLogout() },
-                onReady = {
-                    loading = false
-                    // Страница готова — отдаём ей присланные файлы. Это
-                    // происходит уже после монтирования React, поэтому
-                    // потерять событие нельзя (в отличие от `onPageFinished`).
-                    val payload = pendingShare
-                    if (payload != null) {
-                        self.post {
-                            // Приёмник объявлен тем же `ready`, то есть уже
-                            // после монтирования React — в отличие от
-                            // `onPageFinished`.
-                            self.evaluateJavascript(
-                                "window.__corvexShellShare && window.__corvexShellShare(" +
-                                    org.json.JSONObject.quote(payload) + ")",
-                                null
-                            )
-                            onSharedFilesConsumed()
-                        }
-                    }
-                }
+                onReady = { loading = false }
             )
             addJavascriptInterface(shellBridge, WebShellScript.JS_INTERFACE_NAME)
             // Скачивание: веб отдаёт файл кусками, пишем в «Загрузки».
@@ -289,12 +278,25 @@ fun WebShellScreen(
 
                 override fun onPageFinished(view: WebView, url: String?) {
                     canGoBack = view.canGoBack()
+                    pageLoaded = true
                     // Мост внедряем и здесь, и в doUpdateVisitedHistory: часть
                     // переходов внутри SPA не создаёт новую навигацию, а
                     // `load` уже отработал до внедрения.
                     view.evaluateJavascript(WebShellScript.HOOK, null)
                     view.evaluateJavascript(ShellDownloadScript.HOOK, null)
+                    // Новый документ — новый приёмник: файл, присланный до
+                    // его загрузки, иначе остался бы в прошлом.
                     view.evaluateJavascript(ShellShare.SUBMIT_SCRIPT, null)
+                    val payload = shareToDeliver
+                    if (payload != null && payload != deliveredShare) {
+                        deliveredShare = payload
+                        view.evaluateJavascript(
+                            "window.__corvexShellShare && window.__corvexShellShare(" +
+                                org.json.JSONObject.quote(payload) + ")",
+                            null
+                        )
+                        onSharedFilesConsumed()
+                    }
                 }
 
                 override fun onReceivedError(
@@ -367,6 +369,24 @@ fun WebShellScreen(
         } catch (e: Exception) {
             webViewGeneration++
         }
+    }
+
+    // Второе «Поделиться» при уже открытом разделе: документ не
+    // перезагружается, значит `onPageFinished` не наступит и файл ждал бы
+    // следующей навигации. Приёмник к этому моменту уже объявлен — он
+    // внедряется при загрузке документа.
+    LaunchedEffect(pendingShare, webView, pageLoaded) {
+        if (!pageLoaded) return@LaunchedEffect
+        val payload = pendingShare ?: return@LaunchedEffect
+        if (payload == deliveredShare) return@LaunchedEffect
+        deliveredShare = payload
+        webView.evaluateJavascript(ShellShare.SUBMIT_SCRIPT, null)
+        webView.evaluateJavascript(
+            "window.__corvexShellShare && window.__corvexShellShare(" +
+                org.json.JSONObject.quote(payload) + ")",
+            null
+        )
+        onSharedFilesConsumed()
     }
 
     // Загружаем один раз: при повороте экрана WebView переиспользуется, и
