@@ -55,7 +55,9 @@ fun ShellNavHost(
      * приходит в её `onActivityResult`, и переживать пересоздание
      * Compose-дерева объекту незачем.
      */
-    fileChooser: ShellFileChooser? = null
+    fileChooser: ShellFileChooser? = null,
+    /** Refresh-cookie нативного входа — чтобы веб не просил войти заново. */
+    sessionCookie: ShellSession.ShellCookie? = null
 ) {
     // Раздел хранится именем, а не enum: так он переживает восстановление
     // после смерти процесса и не ломается при переименовании константы.
@@ -106,7 +108,8 @@ fun ShellNavHost(
                     path = current.path,
                     onLogout = onLogout,
                     modifier = Modifier.weight(1f),
-                    fileChooser = fileChooser
+                    fileChooser = fileChooser,
+                    sessionCookie = sessionCookie
                 )
             }
         }

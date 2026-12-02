@@ -353,6 +353,7 @@ Bearer) теперь не только описано, но и закрепле�
 | `ui/shell/ShellNavHost.kt` | нижняя панель как в `frontend/src/app/AppShell.tsx`: Почта, Чаты, Календарь, Файлы, Админ; 56 dp, активный `#1D63ED`; у каждого раздела свой WebView, поэтому «назад» в чате не выкидывает из почты |
 | `ui/shell/WebShellBridge.kt` | мост «веб → приложение»: только `logout()` и `ready()`. Скрипт-хук ловит успешный `POST /api/v1/auth/logout`; правок фронтенда не требует и идемпотентен (`__corvexShellHooked`) |
 | `MainActivity.kt` | после входа в сервер Corvex открывается `shell`; для внешнего IMAP-ящика остаётся нативный `home` |
+| `ui/shell/ShellSession.kt` | перенос refresh-cookie из Keystore в `CookieManager` до первой загрузки (нативный вход → сессия WebView); просроченная cookie не переносится; при выходе cookie WebView стираются |
 | `ui/shell/ShellUrl.kt` | адрес раздела (`shellUrlFor`): `/mail`, `/chat`, …; без двойного слэша и без `//` в пути |
 | `ui/shell/ShellFileChooser.kt` | «скрепка»: `WebChromeClient.onShowFileChooser` → системный выбор файла → `ValueCallback` обратно в страницу. Без этого `<input type=file>` не делает ничего |
 | `ui/shell/ShellDownloadScript.kt` | хук на `click` по `a[download]`: `blob:` читается `fetch` внутри страницы и уходит байтами в мост, `data:` декодируется на месте, `http(s)` уходит в `DownloadManager` с cookie WebView |
@@ -366,15 +367,25 @@ Bearer) теперь не только описано, но и закрепле�
 Keystore в JavaScript **не передаётся**: страница приходит с сервера, и такой
 мост означал бы, что компрометация веба получает доступ к ключам.
 
+**Как сессия попадает в WebView.** Вход выполняет нативный экран, и refresh-cookie
+оседает в Keystore (`AuthCookieJar` → `EncryptedSharedPreferences`), а не в
+cookie-хранилище WebView. Оболочка без переноса получала бы 401 и показывала
+вход человеку, который только что вошёл. `ShellSession`/`ShellCookies` ставят
+эту cookie в `CookieManager` **до** первой загрузки (`HttpOnly;
+SameSite=Strict`, `Max-Age` из срока), а при выходе стирают все cookie WebView.
+Обратного переноса (WebView → Keystore) нет: страница не должна уметь
+подменить сохранённую сессию.
+
 ### 5.2 Что проверено, а что нет
 
 Проверено локально: `tree-sitter-kotlin` по всем `.kt` — 0 ошибок разбора;
 сторожа `test_android_kotlin_syntax`, `test_android_resources`,
 `test_android_hilt_wiring` — зелёные; весь набор `scripts/tests` — 482 OK.
 Юнит-тесты `WebShellBridgeTest` (7), `HasWebServerTest` (5),
-`ShellDownloadsTest` (9), `ShellDownloadBridgeTest` (8), `ShellUrlTest` (5)
-проверяют мост, выбор стартового экрана, чистку имени файла, MIME, склейку
-кусков base64 и адрес раздела — всё в JVM, без эмулятора. Отдельный сторож
+`ShellDownloadsTest` (9), `ShellDownloadBridgeTest` (8), `ShellUrlTest` (5),
+`ShellSessionTest` (8) проверяют мост, выбор стартового экрана, чистку имени
+файла, MIME, склейку кусков base64, адрес раздела и перенос сессии в WebView —
+всё в JVM, без эмулятора. Отдельный сторож
 `test_android_webview_bridge.py` (3) проверяет то, что иначе ломается только в
 release-сборке: `-keepclassmembers` для каждого моста, совпадение имён
 интерфейсов со скриптами и наличие нативных путей для «скрепки» и скачивания.

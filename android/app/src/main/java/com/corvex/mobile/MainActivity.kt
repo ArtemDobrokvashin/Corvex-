@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.rememberNavController
 import com.corvex.mobile.data.security.TokenStore
@@ -23,8 +24,10 @@ import com.corvex.mobile.ui.files.FilesScreen
 import com.corvex.mobile.ui.home.HomeScreen
 import com.corvex.mobile.ui.home.HomeViewModel
 import com.corvex.mobile.ui.shell.HasWebServer
+import com.corvex.mobile.ui.shell.ShellCookies
 import com.corvex.mobile.ui.shell.ShellFileChooser
 import com.corvex.mobile.ui.shell.ShellNavHost
+import com.corvex.mobile.ui.shell.ShellSession
 import com.corvex.mobile.ui.theme.CorvexTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -84,13 +87,20 @@ class MainActivity : ComponentActivity() {
                     composable("shell") {
                         // Адрес берём из TokenStore: он уже проверен на входе.
                         val serverUrl = tokenStore.serverUrl.orEmpty()
+                        // Читаем один раз на вход в раздел, а не на каждую
+                        // рекомпозицию: Keystore — это всё-таки чтение с диска.
+                        val sessionCookie = remember { ShellSession.refreshCookie(tokenStore) }
                         ShellNavHost(
                             serverUrl = serverUrl,
                             fileChooser = shellFileChooser,
+                            // Нативный вход хранит refresh-cookie в Keystore, а
+                            // веб ждёт её в cookie WebView.
+                            sessionCookie = sessionCookie,
                             onLogout = {
                                 // Веб вышел: стираем токен и cookie, иначе
                                 // следующий запуск откроет удалённую сессию.
                                 tokenStore.clearAuth()
+                                ShellCookies.clear()
                                 navController.navigate("login") {
                                     popUpTo("shell") { inclusive = true }
                                 }

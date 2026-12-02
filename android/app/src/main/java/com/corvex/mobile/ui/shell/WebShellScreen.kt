@@ -83,7 +83,12 @@ fun WebShellScreen(
     path: String = SHELL_DEFAULT_PATH,
     modifier: Modifier = Modifier,
     /** Выбор файла из «скрепки»; null — экран без Activity (preview). */
-    fileChooser: ShellFileChooser? = null
+    fileChooser: ShellFileChooser? = null,
+    /**
+     * Refresh-cookie нативного входа. Переносится в WebView до первой
+     * загрузки: иначе веб-клиент не знает о сессии и показывает вход.
+     */
+    sessionCookie: ShellSession.ShellCookie? = null
 ) {
     val context = LocalContext.current
     val currentLogout by rememberUpdatedState(onLogout)
@@ -235,9 +240,13 @@ fun WebShellScreen(
     // Загружаем один раз: при повороте экрана WebView переиспользуется, и
     // повторный loadUrl сбросил бы введённое письмо.
     LaunchedEffect(webView) {
-        if (webView.url == null) {
-            webView.loadUrl(startUrl)
+        if (webView.url != null) {
+            return@LaunchedEffect
         }
+        // Cookie ставим до первой загрузки: после loadUrl первый же запрос
+        // ушёл бы без сессии и вернул 401 — ровно то, от чего это лечит.
+        sessionCookie?.let { ShellCookies.install(serverUrl, it) }
+        webView.loadUrl(startUrl)
     }
 
     DisposableEffect(webView) {
