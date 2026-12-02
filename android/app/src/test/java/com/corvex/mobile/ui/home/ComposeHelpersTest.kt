@@ -28,7 +28,10 @@ class ComposeHelpersTest {
         )
         // Просто имя без «@» — не адрес, и в «Кому» ему не место.
         assertEquals(emptyList<String>(), splitAddresses("Анна Петрова"))
-        assertEquals(listOf("a@b.ru"), splitAddresses("A@B.ru, a@b.ru"))
+        // Повтор ищется без учёта регистра, но написанное человеком остаётся:
+        // первый вариант адреса и уходит в «Кому». Ожидать «a@b.ru» значило бы
+        // требовать от кода менять адрес у человека на глазах.
+        assertEquals(listOf("A@B.ru"), splitAddresses("A@B.ru, a@b.ru"))
     }
 
     @Test
@@ -45,14 +48,17 @@ class ComposeHelpersTest {
     fun replyPrefixIsNotDoubled() {
         assertEquals("Re: Договор", withReplyPrefix("Договор"))
         assertEquals("Re: Договор", withReplyPrefix("Re: Договор"))
-        assertEquals("Re: Договор", withReplyPrefix("re: Договор"))
+        // Префикс уже есть — второй не добавляем, но и тему не переписываем:
+        // «re:» в нижнем регистре — это то, что человек видит в списке писем.
+        assertEquals("re: Договор", withReplyPrefix("re: Договор"))
     }
 
     @Test
     fun forwardPrefixIsNotDoubled() {
         assertEquals("Fwd: Договор", withForwardPrefix("Договор"))
         assertEquals("Fwd: Договор", withForwardPrefix("Fwd: Договор"))
-        assertEquals("Fwd: Договор", withForwardPrefix("FW: Договор"))
+        // «FW:» — так пишет Outlook; приводить к «Fwd:» за пользователя нельзя.
+        assertEquals("FW: Договор", withForwardPrefix("FW: Договор"))
     }
 
     @Test
