@@ -39,7 +39,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.corvex.mobile.R
 import com.corvex.mobile.ui.theme.CorvexColors
 import android.widget.Toast
-import java.io.ByteArrayOutputStream
 
 /**
  * Экран веб-клиента внутри приложения.

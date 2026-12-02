@@ -2,6 +2,8 @@ package com.corvex.mobile.ui.shell
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -109,6 +111,15 @@ fun ShellNavHost(
             modifier = modifier
                 .fillMaxSize()
                 .padding(padding)
+                // consumeWindowInsets обязателен перед imePadding: иначе
+                // padding(padding) уже отнял высоту нижней панели, а imePadding
+                // отнимет её ещё раз (высота IME включает системную навигацию),
+                // и над клавиатурой появится пустая полоса.
+                .consumeWindowInsets(padding)
+                // На targetSdk 35 окно не сжимается под клавиатуру само:
+                // insets приходят, но применить их должна разметка. Без этого
+                // поле ввода письма в веб-клиенте уезжает под клавиатуру.
+                .imePadding()
         ) {
             // key(current): при смене раздела старый WebView уничтожается
             // через DisposableEffect, иначе их накопилось бы пять.

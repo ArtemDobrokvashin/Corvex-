@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import android.provider.OpenableColumns
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -112,23 +111,5 @@ class ShellFileChooser(private val activity: Activity) {
          * уведомления идёт через Activity Result API и своего кода не имеет).
          */
         const val REQUEST_CODE: Int = 4_821
-    }
-}
-
-/**
- * Отображаемое имя выбранного файла.
- *
- * <p>Не все источники отдают `OpenableColumns.DISPLAY_NAME`, но когда отдают —
- * в письме должно быть осмысленное имя, а не `content://...`. Возвращает
- * `null`, если провайдер имени не знает: угадывать по URI нельзя.</p>
- */
-fun displayNameOf(resolver: android.content.ContentResolver, uri: Uri): String? {
-    return try {
-        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { cursor ->
-                if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getString(0) else null
-            }
-    } catch (e: Exception) {
-        null
     }
 }
