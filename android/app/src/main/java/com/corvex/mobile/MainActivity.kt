@@ -53,10 +53,25 @@ class MainActivity : ComponentActivity() {
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* отказ не блокирует */ }
 
+    /**
+     * Запись в публичные «Загрузки» до Android 10.
+     *
+     * <p>На 10+ файл пишется через MediaStore и разрешения не требует, а на
+     * 8–9 `WRITE_EXTERNAL_STORAGE` — опасное разрешение: манифеста мало, его
+     * надо ещё получить. Без запроса первое же скачивание вложения молча
+     * заканчивалось бы «не удалось сохранить».</p>
+     */
+    private val storagePermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* отказ = файл не сохранится, но приложение работает */ }
+
+    /** Разрешение запрашиваем один раз за запуск: навязчивые диалоги хуже отказа. */
+    private var storagePermissionAsked = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         shellFileChooser = ShellFileChooser(this)
         requestNotificationPermissionIfNeeded()
+        requestStoragePermissionIfNeeded()
         // Порядок важен. Оболочка — основной путь: она показывает тот же
         // веб-клиент, что и браузер, и не отстаёт от него. Нативные экраны
         // остаются для входа и для внешнего IMAP-ящика (mail.ru, Gmail), где
@@ -166,6 +181,22 @@ class MainActivity : ComponentActivity() {
             shellFileChooser.dispose()
         }
         super.onDestroy()
+    }
+
+    /**
+     * Спросить запись в хранилище, если она нужна и ещё не выдана.
+     *
+     * <p>Только API 26–28: начиная с 29 приложение пишет в «Загрузки» через
+     * MediaStore, и разрешения на это в системе больше нет.</p>
+     */
+    private fun requestStoragePermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q || storagePermissionAsked) return
+        storagePermissionAsked = true
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.WRITE_EXTERNAL_STORAGE
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
     }
 
     private fun requestNotificationPermissionIfNeeded() {

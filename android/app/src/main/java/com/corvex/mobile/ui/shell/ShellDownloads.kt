@@ -109,11 +109,31 @@ object ShellDownloads {
     fun save(context: Context, fileName: String, mimeType: String, bytes: ByteArray): Uri? {
         val name = sanitizeFileName(fileName)
         val mime = mimeForName(name, mimeType)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && !canWritePublicDownloads(context)) {
+            // Разрешение не выдано: вызывающий покажет «нет доступа к
+            // хранилищу» вместо общего «не удалось сохранить».
+            return null
+        }
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             saveViaMediaStore(context, name, mime, bytes)
         } else {
             saveToPublicDownloads(context, name, mime, bytes)
         }
+    }
+
+    /**
+     * Есть ли право писать в публичные «Загрузки» (только API 26–28).
+     *
+     * <p>Проверка нужна отдельно от записи: на 26–28 `mkdirs()`/`writeBytes`
+     * могут «удаться» в приватной песочнице и не дать файл там, где его
+     * найдёт файловый менеджер. Явный отказ честнее тихой подмены места.</p>
+     */
+    fun canWritePublicDownloads(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            return true
+        }
+        return context.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
     }
 
     /**

@@ -117,10 +117,11 @@ fun WebShellScreen(
                 // файла на диск не блокирует интерфейс. Запись в Compose-состояние
                 // из другого потока безопасна, рекомпозицию устроит Snapshot.
                 val uri = ShellDownloads.save(context, file.name, file.mime, file.bytes)
-                downloadMessage = if (uri != null) {
-                    context.getString(R.string.shell_saved_to_downloads, file.name)
-                } else {
-                    context.getString(R.string.shell_save_failed, file.name)
+                downloadMessage = when {
+                    uri != null -> context.getString(R.string.shell_saved_to_downloads, file.name)
+                    !ShellDownloads.canWritePublicDownloads(context) ->
+                        context.getString(R.string.shell_storage_denied)
+                    else -> context.getString(R.string.shell_save_failed, file.name)
                 }
             },
             onFailed = { reason ->
