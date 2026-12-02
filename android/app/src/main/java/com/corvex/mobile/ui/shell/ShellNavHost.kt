@@ -1,5 +1,6 @@
 package com.corvex.mobile.ui.shell
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -40,10 +41,12 @@ import com.corvex.mobile.ui.theme.CorvexColors
  * серый, высота 56 dp: те же значения, что в вебе на телефоне, иначе две
  * версии одного продукта выглядят разными приложениями.</p>
  *
- * <p>Каждый раздел — отдельный `WebShellScreen`, а не один WebView с
- * переходами. Причина: разделы не связаны состоянием, а свой WebView на
- * раздел означает, что «назад» внутри чата не выкидывает из почты и что
- * прокрутка списка писем сохраняется.</p>
+ * <p>Каждый раздел — отдельный `WebShellScreen` со своим WebView. Смена
+ * раздела уничтожает предыдущий (`key(current)` → `DisposableEffect` →
+ * `destroy()`): держать пять живых WebView на телефоне дороже, чем
+ * перезагрузить страницу, а чат внутри держит WebSocket. Плата — при
+ * возврате в раздел страница грузится заново и прокрутка не сохраняется;
+ * это осознанный обмен, а не недосмотр.</p>
  */
 @Composable
 fun ShellNavHost(
@@ -95,12 +98,19 @@ fun ShellNavHost(
             }
         }
     ) { padding ->
+        // «Назад» в разделе возвращает в почту, а не закрывает приложение:
+        // человек, ушедший в чат с нижней панели, ждёт возврата туда же.
+        // Внутри раздела приоритет у истории WebView — её обработчик
+        // объявлен глубже (в WebShellScreen) и потому срабатывает первым.
+        BackHandler(enabled = current != ShellSection.MAIL) {
+            sectionName = ShellSection.MAIL.name
+        }
         Column(
             modifier = modifier
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // key(section): при смене раздела старый WebView уничтожается
+            // key(current): при смене раздела старый WebView уничтожается
             // через DisposableEffect, иначе их накопилось бы пять.
             key(current) {
                 WebShellScreen(
