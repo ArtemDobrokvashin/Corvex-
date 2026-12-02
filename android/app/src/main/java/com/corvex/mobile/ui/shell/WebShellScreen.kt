@@ -111,7 +111,15 @@ fun WebShellScreen(
 
     // Присланные извне файлы: пока страница не готова, держим их здесь.
     // Меняется только при новом наборе файлов — ключ remember привязан к нему.
-    val pendingShare = remember(sharedFileUris) { ShellSharePayload.of(sharedFileUris) }
+    // Имена спрашиваем у провайдера: `content://media/1234` имени не содержит,
+    // и без этого в интерфейсе было бы «файл».
+    val pendingShare = remember(sharedFileUris) {
+        val uris = sharedFileUris.orEmpty()
+        val names = uris.map { uri ->
+            ShellShare.displayName(context.contentResolver, android.net.Uri.parse(uri))
+        }
+        ShellSharePayload.of(sharedFileUris, names)
+    }
 
     // Кнопка «назад» на телефоне должна ходить по истории веба, а не сразу
     // закрывать приложение: после «Чаты → Комната» ожидание — вернуться в чаты.
@@ -227,6 +235,9 @@ fun WebShellScreen(
                     val payload = pendingShare
                     if (payload != null) {
                         self.post {
+                            // Приёмник объявлен тем же `ready`, то есть уже
+                            // после монтирования React — в отличие от
+                            // `onPageFinished`.
                             self.evaluateJavascript(
                                 "window.__corvexShellShare && window.__corvexShellShare(" +
                                     org.json.JSONObject.quote(payload) + ")",

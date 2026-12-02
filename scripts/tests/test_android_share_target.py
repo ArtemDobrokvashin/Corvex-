@@ -58,6 +58,24 @@ class ShareTargetTest(unittest.TestCase):
         self.assertIn("searchParams.get('folder')", page)
         self.assertIn('setSearchParams({ folder:', page)
 
+    def test_share_lands_on_the_files_section(self):
+        # Два разных «/files» — приём в одном месте, раздел в другом —
+        # разошлись бы молча: файл открывал бы раздел, которого нет.
+        nav = (SHELL / 'ShellNavHost.kt').read_text(encoding='utf-8')
+        self.assertIn('FILES("Файлы", ShellShare.FILES_PATH', nav)
+        # Стартовый раздел, а не эффект: эффект виден как «прыжок» из почты.
+        self.assertIn('sharedFileUris.isNullOrEmpty()', nav)
+        self.assertNotIn('LaunchedEffect(sharedFileUris)', nav)
+
+    def test_page_announces_readiness(self):
+        # `ready` приходит, когда React отрисовал оболочку, а раздел «Файлы»
+        # может смонтироваться позже. Без сигнала «готов» файл остаётся в
+        # очереди нативной стороны навсегда.
+        share = (SHELL / 'ShellShare.kt').read_text(encoding='utf-8')
+        page = FILES_PAGE.read_text(encoding='utf-8')
+        self.assertIn('__corvexShareReady', share)
+        self.assertIn('__corvexShareReady', page)
+
     def test_activity_reads_the_intent_and_clears_it(self):
         activity = ACTIVITY.read_text(encoding='utf-8')
         self.assertIn('ACTION_SEND_MULTIPLE', activity)

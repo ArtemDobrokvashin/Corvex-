@@ -159,6 +159,7 @@ afterEach(async () => {
   localStorage.clear();
   vi.clearAllMocks();
   Reflect.deleteProperty(navigator, 'clipboard');
+  Reflect.deleteProperty(window, '__corvexShareReady');
 });
 
 async function render(initialEntry = '/files') {
@@ -530,6 +531,20 @@ describe('Файлы: личный диск', () => {
 });
 
 describe('Файлы: share-таргет Android', () => {
+  it('сообщает оболочке, что приёмник готов', async () => {
+    // Без этого присланный файл остаётся в очереди нативной стороны: она
+    // ждёт именно этого сигнала, а не таймера.
+    const ready = vi.fn();
+    (window as unknown as { __corvexShareReady?: () => void }).__corvexShareReady = ready;
+
+    await render();
+    expect(ready).toHaveBeenCalledTimes(1);
+
+    // Убираем за собой: колбэк принадлежит оболочке, а следующий тест не
+    // должен увидеть чужой обработчик.
+    Reflect.deleteProperty(window, '__corvexShareReady');
+  });
+
   it('загружает файл, присланный из другого приложения', async () => {
     // Событие приходит из нативного слоя: ACTION_SEND до страницы не доходит.
     const contentBlob = new Blob(['договор'], { type: 'application/pdf' });

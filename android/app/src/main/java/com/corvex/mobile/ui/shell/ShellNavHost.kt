@@ -21,7 +21,6 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -73,15 +72,15 @@ fun ShellNavHost(
 ) {
     // Раздел хранится именем, а не enum: так он переживает восстановление
     // после смерти процесса и не ломается при переименовании константы.
-    var sectionName by rememberSaveable { mutableStateOf(ShellSection.MAIL.name) }
-
+    //
     // Присланный файл открывает «Файлы»: там веб-клиент умеет загружать его в
-    // хранилище. Раздел меняем до первого кадра, чтобы человек не увидел, как
-    // приложение «прыгает» из почты в файлы.
-    LaunchedEffect(sharedFileUris) {
-        if (!sharedFileUris.isNullOrEmpty()) {
-            sectionName = ShellSection.FILES.name
-        }
+    // хранилище. Это стартовое значение, а не эффект: эффект отрабатывает уже
+    // после первого кадра, и человек успевает увидеть, как приложение
+    // «прыгает» из почты в файлы. Без файлов стартовый раздел прежний — почта.
+    var sectionName by rememberSaveable {
+        mutableStateOf(
+            if (sharedFileUris.isNullOrEmpty()) ShellSection.MAIL.name else ShellSection.FILES.name
+        )
     }
     val current = ShellSection.entries.firstOrNull { it.name == sectionName } ?: ShellSection.MAIL
 
@@ -175,7 +174,9 @@ enum class ShellSection(val label: String, val path: String, val icon: ImageVect
     MAIL("Почта", "/mail", Icons.Filled.Mail),
     CHAT("Чаты", "/chat", Icons.AutoMirrored.Filled.Chat),
     CALENDAR("Календарь", "/calendar", Icons.Filled.CalendarMonth),
-    FILES("Файлы", "/files", Icons.Filled.Folder),
+    // Адрес тот же, что у приёма файлов из другого приложения: два разных
+    // «/files» разошлись бы молча.
+    FILES("Файлы", ShellShare.FILES_PATH, Icons.Filled.Folder),
     ADMIN("Админ", "/admin", Icons.Filled.Shield)
 }
 

@@ -129,6 +129,20 @@ const INPUT_CLASS =
  */
 export const SHARE_EVENT = 'corvex-share-files';
 
+/**
+ * Сообщить оболочке, что приёмник файлов готов.
+ *
+ * <p>Событие из нативного слоя приходит, когда React уже нарисовал оболочку,
+ * но раздел «Файлы» может смонтироваться позже. Если не сказать «готов»,
+ * присланный файл останется в очереди нативной стороны навсегда — и человек
+ * увидит, что «Поделиться» ничего не сделало.</p>
+ */
+type ShareReadyHost = { __corvexShareReady?: () => void };
+
+const announceShareReady = () => {
+  (window as unknown as ShareReadyHost).__corvexShareReady?.();
+};
+
 const CARD_CLASS =
   'my-auto w-full max-w-md rounded-xl border border-line bg-surface p-5 shadow-pop';
 
@@ -289,23 +303,36 @@ export default function FilesPage() {
       const uris = detail?.uris ?? [];
       if (uris.length === 0) return;
       const files: File[] = [];
+      const failed: string[] = [];
       for (let index = 0; index < uris.length; index += 1) {
         const uri = uris[index];
-        const name = detail?.names?.[index] || `файл-${index + 1}`;
+        // Имя от провайдера, иначе — последний сегмент адреса, если он
+        // похож на имя файла. «файл-2» в интерфейсе — признание, что имени нет.
+        const fallback = uri.split('/').pop() || '';
+        const name =
+          detail?.names?.[index] ||
+          (/[.\w-]{3,}\.[A-Za-z0-9]{1,8}$/.test(fallback) ? decodeURIComponent(fallback) : `файл-${index + 1}`);
         try {
           const response = await fetch(uri);
-          if (!response.ok) continue;
+          if (!response.ok) {
+            failed.push(name);
+            continue;
+          }
           const blob = await response.blob();
           files.push(new File([blob], name, { type: blob.type || 'application/octet-stream' }));
         } catch {
-          // Один недоступный файл не должен отменять остальные: о неудачах
-          // сообщит uploadFailures ниже.
-          setUploadFailures((current) => [...current, name]);
+          // Адрес мог перестать открываться после того, как приложение
+          // отдало его: провайдер закрыл доступ.
+          failed.push(name);
         }
       }
+      // Один недоступный файл не должен отменять остальные.
       if (files.length > 0) await uploadFiles(files);
+      if (failed.length > 0) setUploadFailures((current) => [...current, ...failed]);
     };
     window.addEventListener(SHARE_EVENT, onShare);
+    // Обработчик уже навешен: файл из очереди можно отдавать сейчас.
+    announceShareReady();
     return () => window.removeEventListener(SHARE_EVENT, onShare);
   }, [uploadFiles]);
 
