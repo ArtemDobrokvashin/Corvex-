@@ -1,0 +1,88 @@
+name: Android
+
+# Зачем этот workflow существует.
+#
+# Мобильное приложение (`android/`) до сих пор не собиралось нигде: основной CI
+# проверяет Java, frontend и Python, а Kotlin не компилировался ни разу. Все
+# правки оболочки проверялись только вычиткой. Это ровно тот класс ошибок,
+# который виден за одну минуту компиляции и не виден вообще при чтении:
+# неразрешённый импорт, неверный тип, забытый `import`.
+#
+# Здесь же собирается APK: установить его на телефон — единственный способ
+# проверить share-таргет и уведомления на устройстве. Сборка на ноутбуке
+# требует Android SDK и JDK 17 у каждого, кто хочет посмотреть, — а артефакт
+# отсюда скачивается и ставится.
+#
+# Чего здесь нет: инструментальных тестов (нужен эмулятор — это отдельный
+# раннер и десятки минут) и публикации в Google Play.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Kotlin / assembleDebug
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      # Кеш Gradle: без него первая сборка тянет зависимости заново каждые
+      # десять минут. Ключ — файлы сборки, то есть кеш живёт, пока не менялись
+      # версии плагинов и библиотек.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: assembleDebug
+        working-directory: android
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+
+      # Юнит-тесты — отдельным шагом: если они красные, APK всё равно нужен,
+      # чтобы посмотреть, где сломалось поведение, а не только компиляция.
+      - name: Unit tests
+        working-directory: android
+        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest
+
+      - name: Upload unit test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-reports
+          path: android/app/build/reports/tests/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Артефакт называется с номером сборки: на телефоне «О приложении»
+      # показывает versionName, и по нему видно, что установлен именно этот APK.
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: corvex-${{ github.sha }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
