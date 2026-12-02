@@ -2,6 +2,7 @@ package com.corvex.mobile
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -22,6 +23,7 @@ import com.corvex.mobile.ui.files.FilesScreen
 import com.corvex.mobile.ui.home.HomeScreen
 import com.corvex.mobile.ui.home.HomeViewModel
 import com.corvex.mobile.ui.shell.HasWebServer
+import com.corvex.mobile.ui.shell.ShellFileChooser
 import com.corvex.mobile.ui.shell.ShellNavHost
 import com.corvex.mobile.ui.theme.CorvexTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -34,6 +36,13 @@ class MainActivity : ComponentActivity() {
     lateinit var tokenStore: TokenStore
 
     /**
+     * Выбор файла из веб-оболочки. Один объект на Activity: результат
+     * возвращается сюда, а не в Compose, и обязан дойти до того же
+     * `ValueCallback`, который WebView ждёт с момента нажатия «скрепки».
+     */
+    private lateinit var shellFileChooser: ShellFileChooser
+
+    /**
      * Android 13+ требует явного разрешения на уведомления. Спрашиваем при
      * входе: без него фоновая синхронизация работает, но о новом письме
      * человек не узнает — а именно за этим она и нужна.
@@ -43,6 +52,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        shellFileChooser = ShellFileChooser(this)
         requestNotificationPermissionIfNeeded()
         // Порядок важен. Оболочка — основной путь: она показывает тот же
         // веб-клиент, что и браузер, и не отстаёт от него. Нативные экраны
@@ -76,6 +86,7 @@ class MainActivity : ComponentActivity() {
                         val serverUrl = tokenStore.serverUrl.orEmpty()
                         ShellNavHost(
                             serverUrl = serverUrl,
+                            fileChooser = shellFileChooser,
                             onLogout = {
                                 // Веб вышел: стираем токен и cookie, иначе
                                 // следующий запуск откроет удалённую сессию.
@@ -119,6 +130,32 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * Результат выбора файла для «скрепки» из веб-оболочки.
+     *
+     * <p>Перехватываем только свой код запроса: Activity получает результаты
+     * всех своих запусков (включая разрешение на уведомления), и «съесть»
+     * чужой результат значит сломать другую функцию.</p>
+     */
+    @Deprecated("startActivityForResult используется намеренно: FileChooserParams WebView отдаёт сырой Intent")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == ShellFileChooser.REQUEST_CODE &&
+            shellFileChooser.onActivityResult(requestCode, resultCode, data)
+        ) {
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun onDestroy() {
+        // WebView ждёт колбэк выбора файла до ответа: если экран умирает, его
+        // нужно закрыть, иначе <input> останется заблокированным.
+        if (::shellFileChooser.isInitialized) {
+            shellFileChooser.dispose()
+        }
+        super.onDestroy()
     }
 
     private fun requestNotificationPermissionIfNeeded() {

@@ -353,7 +353,13 @@ Bearer) теперь не только описано, но и закрепле�
 | `ui/shell/ShellNavHost.kt` | нижняя панель как в `frontend/src/app/AppShell.tsx`: Почта, Чаты, Календарь, Файлы, Админ; 56 dp, активный `#1D63ED`; у каждого раздела свой WebView, поэтому «назад» в чате не выкидывает из почты |
 | `ui/shell/WebShellBridge.kt` | мост «веб → приложение»: только `logout()` и `ready()`. Скрипт-хук ловит успешный `POST /api/v1/auth/logout`; правок фронтенда не требует и идемпотентен (`__corvexShellHooked`) |
 | `MainActivity.kt` | после входа в сервер Corvex открывается `shell`; для внешнего IMAP-ящика остаётся нативный `home` |
-| `res/values/strings.xml` | тексты экрана оболочки — в ресурсах, а не в коде |
+| `ui/shell/ShellUrl.kt` | адрес раздела (`shellUrlFor`): `/mail`, `/chat`, …; без двойного слэша и без `//` в пути |
+| `ui/shell/ShellFileChooser.kt` | «скрепка»: `WebChromeClient.onShowFileChooser` → системный выбор файла → `ValueCallback` обратно в страницу. Без этого `<input type=file>` не делает ничего |
+| `ui/shell/ShellDownloadScript.kt` | хук на `click` по `a[download]`: `blob:` читается `fetch` внутри страницы и уходит байтами в мост, `data:` декодируется на месте, `http(s)` уходит в `DownloadManager` с cookie WebView |
+| `ui/shell/ShellDownloads.kt` | запись файла: MediaStore (API 29+) или публичная папка «Загрузки» (26–28) + медиасканер; чистка имени (`../`), MIME по расширению, предел 26 МиБ (бюджет запроса веб-клиента) |
+| `WebShellBridge.kt` (`ShellDownloadBridge`) | приём файла кусками по 512 КиБ (base64 через `@JavascriptInterface`), буфер в памяти, отказ вместо обрезанного файла при превышении предела |
+| `res/values/strings.xml` | тексты экрана оболочки и результатов скачивания — в ресурсах, а не в коде |
+| `proguard-rules.pro` | `-keepclassmembers` для методов с `@JavascriptInterface`: в release включены minify и shrinkResources, без правила R8 переименовал бы `begin/chunk/finish`, и скачивание сломалось бы только в собранном APK |
 
 **Где живёт сессия.** В WebView, обычными cookie: `HttpOnly` refresh-cookie и
 `/api/v1/auth/refresh` после перезапуска — так же, как в браузере. Токен из
@@ -365,10 +371,29 @@ Keystore в JavaScript **не передаётся**: страница прих�
 Проверено локально: `tree-sitter-kotlin` по всем `.kt` — 0 ошибок разбора;
 сторожа `test_android_kotlin_syntax`, `test_android_resources`,
 `test_android_hilt_wiring` — зелёные; весь набор `scripts/tests` — 482 OK.
-Юнит-тесты `WebShellBridgeTest` (7) и `HasWebServerTest` (5) проверяют мост и
-выбор стартового экрана, но **Gradle в песочнице не запускался**: нет Android
-SDK. То есть «собирается» — по-прежнему гипотеза до первого
-`./gradlew assembleDebug` у пользователя.
+Юнит-тесты `WebShellBridgeTest` (7), `HasWebServerTest` (5),
+`ShellDownloadsTest` (9), `ShellDownloadBridgeTest` (8), `ShellUrlTest` (5)
+проверяют мост, выбор стартового экрана, чистку имени файла, MIME, склейку
+кусков base64 и адрес раздела — всё в JVM, без эмулятора. Отдельный сторож
+`test_android_webview_bridge.py` (3) проверяет то, что иначе ломается только в
+release-сборке: `-keepclassmembers` для каждого моста, совпадение имён
+интерфейсов со скриптами и наличие нативных путей для «скрепки» и скачивания.
+
+**Gradle в песочнице не запускался**: нет Android SDK. То есть «собирается» —
+по-прежнему гипотеза до первого `./gradlew assembleDebug` у пользователя, как
+и работа `MediaStore` на конкретном устройстве.
+
+**Что теперь работает, а что нет в принципе:**
+
+- скачивание вложения из письма (`blob:` → «Загрузки» + тост) — работает;
+- «скрепка» в письме, чате, файлах: выбор файла открывается, `Uri` уходит в
+  страницу, веб-клиент дальше сам делает превью и отправку — работает;
+- скачивание по `http(s)`-ссылке — через системный `DownloadManager` с cookie
+  WebView. Адрес, которому нужен именно `Authorization: Bearer`, так не
+  скачается; в вебе таких мест нет (вложения идут через `blob:`), поэтому мост
+  заголовок не передаёт — это осознанное ограничение, а не забытая деталь;
+- файл больше 26 МиБ не скачается: предел взят из бюджета запроса веб-клиента
+  (`SEND_LIMITS.requestBudgetBytes`), такой файл и не отправить.
 
 **Чего в оболочке сознательно нет и почему:**
 

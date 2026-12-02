@@ -5,4 +5,11 @@
     <!-- Экран веб-оболочки: текст показывается, когда сервер не ответил. -->
     <string name="shell_server_unavailable">Сервер недоступен: %1$s</string>
     <string name="shell_server_unavailable_hint">Проверьте адрес и сеть, затем вернитесь назад.</string>
+    <!-- Скачивание вложения: файл уже лежит в «Загрузках». -->
+    <string name="shell_saved_to_downloads">Сохранено в «Загрузки»: %1$s</string>
+    <string name="shell_save_failed">Не удалось сохранить файл: %1$s</string>
+    <!-- Скачивание по ссылке сервера: файл качает системный менеджер. -->
+    <string name="shell_download_started">Скачивается: %1$s (смотреть в «Загрузках»)</string>
+    <!-- Заголовок системного выбора файла для «скрепки». -->
+    <string name="shell_file_picker_title">Выберите файл</string>
 </resources>

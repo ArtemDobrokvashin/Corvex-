@@ -17,3 +17,15 @@
 }
 -dontwarn org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement
 -dontwarn javax.annotation.**
+
+# Методы моста WebView (ShellDownloadBridge, WebShellBridge) вызываются из
+# JavaScript по имени. В release включены minify и shrinkResources: без этого
+# правила R8 переименовал бы begin/chunk/finish/downloadUrl, и скачивание
+# вложений в собранном APK молча перестало бы работать — при том, что в
+# debug-сборке всё в порядке.
+-keepclassmembers class com.corvex.mobile.ui.shell.ShellDownloadBridge {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keepclassmembers class com.corvex.mobile.ui.shell.WebShellBridge {
+    @android.webkit.JavascriptInterface <methods>;
+}

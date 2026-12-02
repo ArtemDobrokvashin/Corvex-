@@ -6,7 +6,9 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.view.ViewGroup
+import android.webkit.ValueCallback
 import android.webkit.CookieManager
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -36,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.corvex.mobile.R
 import com.corvex.mobile.ui.theme.CorvexColors
+import android.widget.Toast
+import java.io.ByteArrayOutputStream
 
 /**
  * Экран веб-клиента внутри приложения.
@@ -75,10 +79,18 @@ import com.corvex.mobile.ui.theme.CorvexColors
 fun WebShellScreen(
     serverUrl: String,
     onLogout: () -> Unit,
-    modifier: Modifier = Modifier
+    /** Путь раздела веб-клиента: `/mail`, `/chat`, `/calendar`, `/files`, `/admin`. */
+    path: String = SHELL_DEFAULT_PATH,
+    modifier: Modifier = Modifier,
+    /** Выбор файла из «скрепки»; null — экран без Activity (preview). */
+    fileChooser: ShellFileChooser? = null
 ) {
     val context = LocalContext.current
     val currentLogout by rememberUpdatedState(onLogout)
+    // Сообщение о скачивании: текст готовим на месте (там, где известен
+    // результат), показываем в одном месте — иначе два Toasts подряд
+    // перекрывают друг друга.
+    var downloadMessage by remember { mutableStateOf<String?>(null) }
 
     // Кнопка «назад» на телефоне должна ходить по истории веба, а не сразу
     // закрывать приложение: после «Чаты → Комната» ожидание — вернуться в чаты.
@@ -90,8 +102,37 @@ fun WebShellScreen(
     var loading by rememberSaveable { mutableStateOf(true) }
     var failed by rememberSaveable { mutableStateOf(false) }
 
-    val startUrl = remember(serverUrl) { serverUrl.trimEnd('/') + "/mail" }
+    val startUrl = remember(serverUrl, path) { shellUrlFor(serverUrl, path) }
     val host = remember(serverUrl) { Uri.parse(serverUrl).host ?: serverUrl }
+
+    // Мост скачивания создаётся до WebView: WebView принимает готовый объект.
+    val downloadBridge = remember {
+        ShellDownloadBridge(
+            save = { file ->
+                // Метод моста вызывается в потоке WebView, а не на UI: запись
+                // файла на диск не блокирует интерфейс. Запись в Compose-состояние
+                // из другого потока безопасна, рекомпозицию устроит Snapshot.
+                val uri = ShellDownloads.save(context, file.name, file.mime, file.bytes)
+                downloadMessage = if (uri != null) {
+                    context.getString(R.string.shell_saved_to_downloads, file.name)
+                } else {
+                    context.getString(R.string.shell_save_failed, file.name)
+                }
+            },
+            onFailed = { reason ->
+                downloadMessage = context.getString(R.string.shell_save_failed, reason)
+            },
+            onDownloadUrl = { url, name ->
+                // Менеджер загрузок качает сам: файл появится в «Загрузках» и
+                // в шторке уведомлений, приложение закрывать не нужно.
+                downloadMessage = if (ShellDownloads.downloadViaManager(context, url, name) != null) {
+                    context.getString(R.string.shell_download_started, name)
+                } else {
+                    context.getString(R.string.shell_save_failed, name)
+                }
+            }
+        )
+    }
 
     val webView = remember {
         WebView(context).apply {
@@ -120,6 +161,21 @@ fun WebShellScreen(
                 WebShellBridge(onLogout = { currentLogout() }, onReady = { loading = false }),
                 WebShellScript.JS_INTERFACE_NAME
             )
+            // Скачивание: веб отдаёт файл кусками, пишем в «Загрузки».
+            addJavascriptInterface(
+                downloadBridge,
+                ShellDownloadScript.JS_INTERFACE_NAME
+            )
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(
+                    webView: WebView?,
+                    callback: ValueCallback<Array<Uri>>?,
+                    params: FileChooserParams?
+                ): Boolean {
+                    // Без этого «скрепка» в веб-клиенте не делает ничего.
+                    return fileChooser?.onShowFileChooser(webView, callback, params) ?: false
+                }
+            }
 
             webViewClient = object : WebViewClient() {
 
@@ -149,6 +205,7 @@ fun WebShellScreen(
                     // переходов внутри SPA не создаёт новую навигацию, а
                     // `load` уже отработал до внедрения.
                     view.evaluateJavascript(WebShellScript.HOOK, null)
+                    view.evaluateJavascript(ShellDownloadScript.HOOK, null)
                 }
 
                 override fun onReceivedError(
@@ -169,6 +226,7 @@ fun WebShellScreen(
                 override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
                     canGoBack = view.canGoBack()
                     view.evaluateJavascript(WebShellScript.HOOK, null)
+                    view.evaluateJavascript(ShellDownloadScript.HOOK, null)
                 }
             }
         }
@@ -207,6 +265,16 @@ fun WebShellScreen(
                 color = CorvexColors.Accent,
                 trackColor = CorvexColors.AccentSoft
             )
+        }
+
+        // Подтверждение скачивания: без него «Скачать» выглядит как «ничего
+        // не произошло» — файл уходит в «Загрузки», а экран не меняется.
+        LaunchedEffect(downloadMessage) {
+            val message = downloadMessage ?: return@LaunchedEffect
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            // Сбрасываем после показа: иначе повторное нажатие «Скачать» с тем
+            // же именем не покажет сообщение (ключ LaunchedEffect не изменится).
+            downloadMessage = null
         }
 
         if (failed) {

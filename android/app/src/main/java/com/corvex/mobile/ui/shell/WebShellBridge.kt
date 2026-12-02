@@ -41,6 +41,120 @@ class WebShellBridge(
 }
 
 /**
+ * Мост скачивания: веб отдаёт файл кусками, приложение пишет его в «Загрузки».
+ *
+ * <p>Почему кусками, а не одной строкой base64. Файл до 26 МиБ в base64 — это
+ * ~35 МиБ текста в одном вызове через JNI: WebView держит его в памяти дважды
+ * (строка JS + строка Java) и на телефоне с 3 ГБ это уже заметный риск. Кусок
+ * по 512 КиБ даёт пик памяти около 1 МиБ на копию.</p>
+ *
+ * <p>Почему base64 вообще. `@JavascriptInterface` принимает только примитивы и
+ * строки; передачи массива байт нет. Base64 — единственный штатный способ.</p>
+ *
+ * <p>Один экземпляр на одну загрузку: при старте нового {@code begin} буфер
+ * сбрасывается, а недописанная загрузка не превращается в битый файл.</p>
+ */
+class ShellDownloadBridge(
+    private val save: (PendingFile) -> Unit,
+    private val onFailed: (reason: String) -> Unit,
+    /**
+     * Декодер base64. Параметром, а не напрямую: `android.util.Base64` в JVM
+     * тестах — заглушка, которая бросает `Stub!`, и без подмены склейку
+     * кусков нельзя проверить ничем, кроме эмулятора.
+     */
+    private val decode: (String) -> ByteArray = {
+        android.util.Base64.decode(it, android.util.Base64.DEFAULT)
+    },
+    /** Предел в байтах; параметр нужен тестам, чтобы не гонять 27 МиБ. */
+    private val maxBytes: Int = ShellDownloads.MAX_BYTES,
+    /**
+     * Серверный адрес: качаем системным менеджером, а не через мост.
+     * Аргументы — адрес и имя файла.
+     */
+    private val onDownloadUrl: (String, String) -> Unit = { _, _ -> }
+) {
+
+    private var name: String = "file"
+    private var mime: String = "application/octet-stream"
+    private val buffer = java.io.ByteArrayOutputStream()
+
+    /** Начать новую загрузку; недописанная предыдущая молча сбрасывается. */
+    @Synchronized
+    @JavascriptInterface
+    fun begin(fileName: String?, mimeType: String?) {
+        name = ShellDownloads.sanitizeFileName(fileName)
+        mime = mimeType ?: "application/octet-stream"
+        buffer.reset()
+    }
+
+    /**
+     * Очередной кусок base64.
+     *
+     * <p>Исключение наружу не бросаем: оно не доходит до JS и выглядит как
+     * «загрузка зависла». Вместо этого сбрасываем буфер и сообщаем причину.</p>
+     */
+    @Synchronized
+    @JavascriptInterface
+    fun chunk(base64: String?) {
+        if (base64.isNullOrEmpty()) {
+            return
+        }
+        if (buffer.size() + ShellDownloads.byteLengthOfBase64(base64) > maxBytes) {
+            buffer.reset()
+            onFailed("файл больше ${maxBytes / (1024 * 1024)} МиБ")
+            return
+        }
+        try {
+            buffer.write(decode(base64))
+        } catch (e: IllegalArgumentException) {
+            buffer.reset()
+            onFailed("повреждённые данные файла")
+        }
+    }
+
+    /** Записать накопленное. Вызывается один раз на загрузку. */
+    @Synchronized
+    @JavascriptInterface
+    fun finish() {
+        // toByteArray() копирует буфер, поэтому сброс безопасен. Первая
+        // копия неизбежна: байты надо отдать наружу.
+        val bytes = buffer.toByteArray()
+        buffer.reset()
+        if (bytes.isEmpty()) {
+            onFailed("пустой файл")
+            return
+        }
+        save(PendingFile(name, mime, bytes))
+    }
+
+    /**
+     * Скачивание по `http(s)`-ссылке.
+     *
+     * <p>Через мост такие файлы гонять незачем: менеджер загрузок качает в
+     * фоне, не занимая память приложения, и показывает уведомление. Сессия
+     * веб-клиента живёт в cookie WebView, их и передаём.</p>
+     */
+    @JavascriptInterface
+    fun downloadUrl(url: String?, fileName: String?) {
+        if (url.isNullOrBlank()) {
+            return
+        }
+        onDownloadUrl.invoke(url, ShellDownloads.sanitizeFileName(fileName))
+    }
+
+    /** Отмена со стороны страницы (например, сеть отвалилась). */
+    @Synchronized
+    @JavascriptInterface
+    fun failed(reason: String?) {
+        buffer.reset()
+        onFailed(reason ?: "загрузка не удалась")
+    }
+
+    /** Всё, что нужно, чтобы записать файл в «Загрузки». */
+    data class PendingFile(val name: String, val mime: String, val bytes: ByteArray)
+}
+
+/**
  * Скрипт, который внедряется в каждую страницу веб-клиента.
  *
  * <p>Зачем он вообще нужен. `logout` в вебе — это вызов API и очистка

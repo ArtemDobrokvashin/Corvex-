@@ -49,7 +49,13 @@ import com.corvex.mobile.ui.theme.CorvexColors
 fun ShellNavHost(
     serverUrl: String,
     onLogout: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /**
+     * Выбор файла для «скрепки». Живёт в Activity, а не здесь: результат
+     * приходит в её `onActivityResult`, и переживать пересоздание
+     * Compose-дерева объекту незачем.
+     */
+    fileChooser: ShellFileChooser? = null
 ) {
     // Раздел хранится именем, а не enum: так он переживает восстановление
     // после смерти процесса и не ломается при переименовании константы.
@@ -97,21 +103,29 @@ fun ShellNavHost(
             key(current) {
                 WebShellScreen(
                     serverUrl = serverUrl,
+                    path = current.path,
                     onLogout = onLogout,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    fileChooser = fileChooser
                 )
             }
         }
     }
 }
 
-/** Разделы приложения — ровно те же пять, что в нижней панели веба. */
-enum class ShellSection(val label: String, val icon: ImageVector) {
-    MAIL("Почта", Icons.Filled.Mail),
-    CHAT("Чаты", Icons.AutoMirrored.Filled.Chat),
-    CALENDAR("Календарь", Icons.Filled.CalendarMonth),
-    FILES("Файлы", Icons.Filled.Folder),
-    ADMIN("Админ", Icons.Filled.Shield)
+/**
+ * Разделы приложения — ровно те же пять, что в нижней панели веба.
+ *
+ * <p>`path` — адрес раздела в веб-клиенте, взятый из `AppShell.tsx`
+ * (`to="/mail"`, `to="/chat"`, `to="/calendar"`, `to="/files"`,
+ * `to="/admin"`). Свой WebView на раздел открывает именно его.</p>
+ */
+enum class ShellSection(val label: String, val path: String, val icon: ImageVector) {
+    MAIL("Почта", "/mail", Icons.Filled.Mail),
+    CHAT("Чаты", "/chat", Icons.AutoMirrored.Filled.Chat),
+    CALENDAR("Календарь", "/calendar", Icons.Filled.CalendarMonth),
+    FILES("Файлы", "/files", Icons.Filled.Folder),
+    ADMIN("Админ", "/admin", Icons.Filled.Shield)
 }
 
 /**
