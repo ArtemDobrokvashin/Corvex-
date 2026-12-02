@@ -181,6 +181,11 @@ class ShellDownloadBridge(
  * <p>Скрипт идемпотентен (флаг `__corvexShellHooked`): WebView вызывает
  * `onPageStarted` и `onPageFinished` для одного и того же документа, и без
  * флага обработчик навесился бы дважды.</p>
+ *
+ * <p>Ещё он ставит на `<html>` класс `shell-native-nav`: по нему веб
+ * (`AppShell.tsx`, вариант `shell-native-nav:` в `tailwind.config.js`)
+ * убирает свою нижнюю панель, чтобы не дублировать нативную. Правка
+ * фронтенда здесь вторична и безвредна: в браузере класс не появляется.</p>
  */
 object WebShellScript {
 
@@ -191,6 +196,13 @@ object WebShellScript {
         (function () {
           if (window.__corvexShellHooked) { return; }
           window.__corvexShellHooked = true;
+
+          // Помечаем документ как «открыт в приложении». Веб по этому классу
+          // скрывает свою нижнюю панель: иначе под нативной появляется вторая,
+          // и на экране две навигации. В браузере класса нет — сайт не меняется.
+          try {
+            document.documentElement.classList.add('shell-native-nav');
+          } catch (e) { /* очень старый WebView — не повод ломать документ */ }
 
           function tell(method) {
             try {
