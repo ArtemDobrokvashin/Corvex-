@@ -786,14 +786,14 @@ function AppShellInner() {
         )}
 
         {/* Crisp White Hairline Workspace */}
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface pb-14 md:pb-0">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface pb-14 md:pb-0 shell-native-nav:pb-0">
           <Outlet />
         </main>
 
         {/* Mobile (< 768px) 56px bottom navigation bar */}
         <nav
           aria-label={t('Нижняя навигация')}
-          className="fixed inset-x-0 bottom-0 z-40 flex h-14 items-center justify-around border-t border-line bg-surface px-2 md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 flex h-14 items-center justify-around border-t border-line bg-surface px-2 md:hidden shell-native-nav:hidden"
         >
           <NavLink
             to="/mail"

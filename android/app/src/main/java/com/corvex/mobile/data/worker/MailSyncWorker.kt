@@ -14,6 +14,9 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.corvex.mobile.R
 import com.corvex.mobile.data.imap.ImapMailService
+import com.corvex.mobile.data.network.api.MailApi
+import com.corvex.mobile.data.notifications.NewMailDiff
+import com.corvex.mobile.data.notifications.ServerMailSync
 import com.corvex.mobile.data.security.TokenStore
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -53,6 +56,7 @@ class MailSyncWorker(
     interface SyncDependencies {
         fun imapMailService(): ImapMailService
         fun tokenStore(): TokenStore
+        fun mailApi(): MailApi
     }
 
     override suspend fun doWork(): Result {
@@ -62,7 +66,12 @@ class MailSyncWorker(
         )
         val tokenStore = deps.tokenStore()
         val imapMailService = deps.imapMailService()
-        if (tokenStore.imapEmail.isNullOrBlank()) return Result.success()
+        if (tokenStore.imapEmail.isNullOrBlank()) {
+            // Не IMAP-ящик: проверяем сервер Corvex. Раньше здесь стоял
+            // `return`, и для серверного аккаунта фоновая проверка не
+            // работала вовсе — уведомлений о письмах не было ни одного.
+            return syncServerMail(deps)
+        }
 
         val previous = previousKnown(applicationContext)
         val result = imapMailService.fetchFoldersAndInbox("INBOX")
@@ -82,6 +91,39 @@ class MailSyncWorker(
                 if (runAttemptCount < 3) Result.retry() else Result.failure()
             }
         )
+    }
+
+    /**
+     * Опрос сервера Corvex.
+     *
+     * <p>Своя память известных писем: у IMAP и сервера разные пространства
+     * идентификаторов, и общий набор «известных» смешал бы их — после
+     * переключения ящика пришло бы уведомление обо всех письмах сразу.</p>
+     */
+    private suspend fun syncServerMail(deps: SyncDependencies): Result {
+        val prefs = applicationContext.getSharedPreferences(PREFS_SERVER, Context.MODE_PRIVATE)
+        val hadState = prefs.contains(KEY_IDS)
+        val previous: Set<String>? = if (hadState) {
+            prefs.getStringSet(KEY_IDS, emptySet()).orEmpty()
+        } else {
+            null
+        }
+
+        val snapshot = ServerMailSync(deps.mailApi()).fetchInbox().getOrElse {
+            // Сеть или 401: WorkManager повторит. Состояние при этом не
+            // трогаем: иначе после переподключения все письма снова «новые».
+            return if (runAttemptCount < 3) Result.retry() else Result.failure()
+        }
+
+        val fresh = NewMailDiff.fresh(snapshot.mails, previous)
+        prefs.edit()
+            .putStringSet(KEY_IDS, snapshot.mails.map { it.id }.toSet())
+            .putLong(KEY_LAST_RUN, System.currentTimeMillis())
+            .apply()
+        // Уведомление только когда было с чем сравнивать: первый запуск —
+        // это запоминание, а не «30 новых писем».
+        if (previous != null) notifyIfNew(applicationContext, fresh.size)
+        return Result.success()
     }
 
     private fun notifyIfNew(context: Context, added: Int) {
@@ -129,6 +171,15 @@ class MailSyncWorker(
     companion object {
         private const val WORK_NAME = "corvex_mail_periodic_sync"
         private const val PREFS = "corvex_sync"
+
+        /**
+         * Отдельная память для серверных писем.
+         *
+         * <p>У IMAP и сервера Corvex разные идентификаторы писем. Общий набор
+         * «известных» смешал бы их, и после переключения ящика уведомление
+         * сообщило бы обо всей пачке заново.</p>
+         */
+        private const val PREFS_SERVER = "corvex_sync_server"
         private const val KEY_IDS = "known_ids"
         private const val KEY_UNREAD = "unread"
         private const val KEY_LAST_RUN = "last_run"

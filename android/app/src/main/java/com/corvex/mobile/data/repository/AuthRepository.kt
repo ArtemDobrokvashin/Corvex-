@@ -36,6 +36,12 @@ class AuthRepository @Inject constructor(
                     AuthResult.MfaRequired(body.mfaTicket)
                 } else if (!body.accessToken.isNullOrBlank()) {
                     tokenStore.accessToken = body.accessToken
+                    // Тип учётной записи ставим ТОЛЬКО после успешного входа:
+                    // раньше его выставлял лишь IMAP-путь, и после входа в
+                    // сервер Corvex оставался тип от предыдущего ящика. Тогда
+                    // оболочка не открывалась (`HasWebServer` видел IMAP), и
+                    // свежий вход приводил на нативный список писем.
+                    tokenStore.accountType = "CORVEX"
                     AuthResult.Authenticated
                 } else {
                     tokenStore.serverUrl = previousUrl
@@ -58,6 +64,8 @@ class AuthRepository @Inject constructor(
                 val token = response.body()?.accessToken
                 if (!token.isNullOrBlank()) {
                     tokenStore.accessToken = token
+                    // Вход через MFA — тоже вход в сервер Corvex.
+                    tokenStore.accountType = "CORVEX"
                     AuthResult.Authenticated
                 } else {
                     AuthResult.Error("Токен не получен")
