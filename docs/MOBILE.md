@@ -381,15 +381,21 @@ SameSite=Strict`, `Max-Age` из срока), а при выходе стира�
 
 Проверено локально: `tree-sitter-kotlin` по всем `.kt` — 0 ошибок разбора;
 сторожа `test_android_kotlin_syntax`, `test_android_resources`,
-`test_android_hilt_wiring` — зелёные; весь набор `scripts/tests` — 482 OK.
+`test_android_hilt_wiring` — зелёные; весь набор `scripts/tests` — 498 OK.
 Юнит-тесты `WebShellBridgeTest` (7), `HasWebServerTest` (5),
-`ShellDownloadsTest` (9), `ShellDownloadBridgeTest` (8), `ShellUrlTest` (5),
-`ShellSessionTest` (8) проверяют мост, выбор стартового экрана, чистку имени
-файла, MIME, склейку кусков base64, адрес раздела и перенос сессии в WebView —
-всё в JVM, без эмулятора. Отдельный сторож
-`test_android_webview_bridge.py` (3) проверяет то, что иначе ломается только в
-release-сборке: `-keepclassmembers` для каждого моста, совпадение имён
-интерфейсов со скриптами и наличие нативных путей для «скрепки» и скачивания.
+`ShellDownloadsTest` (9), `ShellDownloadBridgeTest` (9), `ShellUrlTest` (5),
+`ShellSessionTest` (8), `ShellPrintTest` (5), `ShellAppearanceTest` (5),
+`ShellSectionTest` (4) проверяют мост, выбор стартового экрана, чистку имени
+файла, MIME, склейку кусков base64, адрес раздела, перенос сессии в WebView,
+имя задания печати и масштаб текста — всё в JVM, без эмулятора.
+Отдельные сторожа проверяют то, что иначе ломается только в release-сборке
+или только на устройстве: `test_android_webview_bridge.py` (4) —
+`-keepclassmembers` для каждого моста, совпадение имён интерфейсов со
+скриптами, нативные пути для «скрепки» и скачивания, печать через
+`PrintManager`; `test_android_webview_recovery.py` (4) — обработка падения
+рендерера и кнопка «Повторить»; `test_android_dark_theme_matches_web.py` (3) —
+совпадение тёмной палитры с вебом; `test_frontend_hybrid_shell.py` (5) —
+одна нижняя панель вместо двух и системный масштаб текста.
 
 **Gradle в песочнице не запускался**: нет Android SDK. То есть «собирается» —
 по-прежнему гипотеза до первого `./gradlew assembleDebug` у пользователя, как
@@ -406,7 +412,7 @@ release-сборке: `-keepclassmembers` для каждого моста, со
   заголовок не передаёт — это осознанное ограничение, а не забытая деталь;
 - файл больше 26 МиБ не скачается: предел взят из бюджета запроса веб-клиента
   (`SEND_LIMITS.requestBudgetBytes`), такой файл и не отправить;
-- ~~печати нет~~ — **печать есть.** Веб собирает документ без интерфейса
+- **печать** — работает. Веб собирает документ без интерфейса
   (`printing.ts`) и печатает его двумя путями: `print()` у невидимого iframe и,
   если тот промолчал, `window.open('', '_blank')` + `document.write`. В WebView
   `print()` не реализован, поэтому хук подменяет второй путь: HTML уходит в
