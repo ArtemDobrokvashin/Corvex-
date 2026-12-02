@@ -154,8 +154,25 @@ enum class ShellSection(val label: String, val path: String, val icon: ImageVect
  */
 object HasWebServer {
 
+    /**
+     * Признак IMAP-ящика — адрес сервера вроде `imaps://imap.mail.ru`.
+     *
+     * <p>Почему это отдельное условие. В `AuthRepository` адрес сервера
+     * записывается при входе и до правки оставался от предыдущей учётной
+     * записи: человек входил в IMAP-ящик, затем в сервер Corvex, а тип
+     * учётной записи не менялся (`accountType` выставлял только IMAP-путь).
+     * Проверка по одному `accountType` поэтому приводила на нативный экран
+     * писем вместо оболочки. Чужая схема адреса — достаточный признак, что
+     * это не веб-сервер.</p>
+     */
+    private val NON_WEB_SCHEMES = listOf("imap://", "imaps://", "smtp://", "smtps://")
+
     fun of(serverUrl: String?, accountType: String?): Boolean {
         if (serverUrl.isNullOrBlank()) {
+            return false
+        }
+        val url = serverUrl.trim()
+        if (NON_WEB_SCHEMES.any { url.startsWith(it, ignoreCase = true) }) {
             return false
         }
         // Пустой accountType — старые установки: считаем входом в Corvex.

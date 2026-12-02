@@ -30,6 +30,16 @@ class HasWebServerTest {
     }
 
     @Test
+    fun `IMAP server address keeps the native screen even with a stale account type`() {
+        // Так выглядела реальная поломка: после входа в IMAP-ящик и затем в
+        // сервер Corvex тип учётной записи оставался IMAP/пустым, и оболочка
+        // не открывалась. Адрес с чужой схемой решает это без зависимости от
+        // порядка входов.
+        assertFalse(HasWebServer.of("imaps://imap.mail.ru", null))
+        assertFalse(HasWebServer.of("imap://imap.yandex.ru", "CORVEX"))
+    }
+
+    @Test
     fun `no server means no shell`() {
         assertFalse(HasWebServer.of(null, "CORVEX"))
         assertFalse(HasWebServer.of("", "CORVEX"))
