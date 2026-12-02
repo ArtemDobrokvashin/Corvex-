@@ -1,6 +1,7 @@
 package com.corvex.mobile.ui.shell
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
@@ -134,6 +135,18 @@ fun WebShellScreen(
                     context.getString(R.string.shell_download_started, name)
                 } else {
                     context.getString(R.string.shell_save_failed, name)
+                }
+            },
+            onPrint = { html, jobName ->
+                // Приёмник — Activity: печать открывается системным диалогом.
+                // Если печать недоступна или документ не принят, ShellPrint
+                // сразу вернёт false, а причину сообщит через onFailed —
+                // второй тост здесь был бы дублем.
+                val printed = context.findActivity()?.let { activity ->
+                    ShellPrint.printHtml(activity, html, jobName) { reason -> downloadMessage = reason }
+                } ?: false
+                if (!printed) {
+                    downloadMessage = context.getString(R.string.shell_action_unavailable)
                 }
             },
             onUnsupported = { kind ->
@@ -306,6 +319,22 @@ fun WebShellScreen(
             )
         }
     }
+}
+
+/**
+ * Activity из контекста.
+ *
+ * <p>`LocalContext` во View-иерархии Compose — обычно `ContextWrapper`
+ * вокруг Activity, а не сама Activity: печати и выбору файла нужна именно
+ * она. Достаём аккуратно, чтобы не получить `ClassCastException`.</p>
+ */
+private fun android.content.Context.findActivity(): Activity? {
+    var current: android.content.Context? = this
+    while (current is android.content.ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return current as? Activity
 }
 
 /** Открыть адрес в системном обработчике. */

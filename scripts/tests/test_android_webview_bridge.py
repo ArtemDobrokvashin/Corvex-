@@ -104,6 +104,21 @@ class WebViewBridgeGuardTest(unittest.TestCase):
         self.assertIn('MediaStore', joined)
         self.assertIn('DownloadManager', joined)
 
+    def test_printing_goes_through_the_native_print_manager(self):
+        """Печать в WebView нельзя оставить «не поддерживается».
+
+        `window.print()` в WebView не реализован. Если хук просто сообщает об
+        этом, кнопка «Печать» не работает — а отказ в тосте человек читает как
+        поломку. Печать обязана идти через PrintManager и отдельный WebView:
+        печать основного WebView отправила бы на бумагу весь интерфейс.
+        """
+        joined = '\n'.join(_shell_sources().values())
+        self.assertIn('PrintManager', joined)
+        self.assertIn('createPrintDocumentAdapter', joined)
+        self.assertIn('printDocument', joined, 'веб не может передать документ нативной печати')
+        # Печатаем отдельным WebView, а не тем, в котором открыт веб-клиент.
+        self.assertIn('blockNetworkLoads', joined, 'печать не должна ходить в сеть')
+
 
 if __name__ == '__main__':
     unittest.main()

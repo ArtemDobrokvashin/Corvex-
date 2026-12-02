@@ -27,6 +27,7 @@ import com.corvex.mobile.ui.shell.HasWebServer
 import com.corvex.mobile.ui.shell.ShellCookies
 import com.corvex.mobile.ui.shell.ShellFileChooser
 import com.corvex.mobile.ui.shell.ShellNavHost
+import com.corvex.mobile.ui.shell.ShellPrint
 import com.corvex.mobile.ui.shell.ShellSession
 import com.corvex.mobile.ui.theme.CorvexTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -180,6 +181,9 @@ class MainActivity : ComponentActivity() {
         if (::shellFileChooser.isInitialized) {
             shellFileChooser.dispose()
         }
+        // WebView печати живёт до конца задания печати: если экран закрыли
+        // во время печати, он иначе держал бы Activity.
+        ShellPrint.dispose()
         super.onDestroy()
     }
 

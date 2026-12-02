@@ -78,8 +78,18 @@ class ShellDownloadBridge(
      * Аргументы — адрес и имя файла.
      */
     private val onDownloadUrl: (String, String) -> Unit = { _, _ -> },
-    /** Действие, которое в WebView не поддержать: сейчас это только печать. */
-    private val onUnsupported: (String) -> Unit = {}
+    /** Действие, которое в WebView не поддержать. */
+    private val onUnsupported: (String) -> Unit = {},
+    /**
+     * Печать документа: HTML и имя задания.
+     *
+     * <p>Печать живёт в этом же мосте, а не в отдельном интерфейсе: у
+     * `@JavascriptInterface` на каждый WebView приходятся накладные расходы,
+     * а имя `CorvexDownload` не описывает печать. Со стороны веба это
+     * отдельный вызов, а не отдельный объект — так проще не разойтись в
+     * именах.</p>
+     */
+    private val onPrint: (String, String?) -> Unit = { _, _ -> }
 ) {
 
     private var name: String = "file"
@@ -162,6 +172,21 @@ class ShellDownloadBridge(
         if (!kind.isNullOrBlank()) {
             onUnsupported(kind)
         }
+    }
+
+    /**
+     * Печать готового HTML-документа.
+     *
+     * <p>Веб уже собрал документ без интерфейса (см. `printing.ts`), поэтому
+     * здесь только передача: печатать текущую страницу нельзя — на бумагу
+     * уедет весь интерфейс приложения.</p>
+     */
+    @JavascriptInterface
+    fun printDocument(html: String?, jobName: String?) {
+        if (html.isNullOrBlank()) {
+            return
+        }
+        onPrint.invoke(html, jobName)
     }
 
     /** Отмена со стороны страницы (например, сеть отвалилась). */

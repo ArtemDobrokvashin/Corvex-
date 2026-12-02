@@ -25,7 +25,13 @@ package com.corvex.mobile.ui.shell
  * единственная точка, где ещё можно перехватить, и единственная, которая
  * работает одинаково для всех трёх схем.</p>
  *
- * <p>Три схемы, три разных пути к байтам:</p>
+ * <p>Здесь же перехват печати: веб печатает документ через
+ * `window.open('', '_blank')` + `document.write(html)`, а в WebView такое
+ * окно открыть некуда и печатать в нём нечем. Готовый HTML уходит в
+ * {@code printDocument} — нативная печать печатает только документ, а не
+ * интерфейс приложения (см. {@link ShellPrint}).</p>
+ *
+ * <p>Три схемы скачивания, три разных пути к байтам:</p>
  * <ul>
  *   <li>{@code blob:} — ссылка живёт только внутри страницы. `fetch` её
  *       читает (cookie и авторизация страницы используются сами собой),
@@ -116,19 +122,56 @@ object ShellDownloadScript {
             } catch (e) { fail('встроенный файл повреждён'); }
           }
 
-          // Печать. Веб печатает письмо через print() у невидимого iframe, а
-          // если это не сработало — через window.open('', '_blank') и
-          // document.write. В WebView print() не реализован вовсе, а окно с
-          // документом человеку нечем напечатать. Молчать нельзя: кнопка
-          // «Печать» иначе не делает ничего и не говорит почему.
-          var open = window.open;
-          window.open = function (url) {
-            if (!url) {
-              var api = bridge();
-              if (api && api.unsupported) { api.unsupported('print'); }
-              return null;
+          // Печать. Веб печатает через print() у невидимого iframe
+          // (frontend/src/features/print/printing.ts), а если тот не сработал —
+          // через window.open('', '_blank') + document.write(html). В WebView
+          // print() не реализован, а окно открыть некуда и печатать в нём
+          // нечем. Перехватываем именно второй путь: он получает готовый
+          // HTML-документ без интерфейса, его и отдаём нативной печати.
+          //
+          // Печатать текущую страницу нельзя: на бумагу уедет сайдбар,
+          // кнопки и всё, что попало в видимую область.
+          function deliverPrint(html) {
+            var api = bridge();
+            if (api && api.printDocument) {
+              api.printDocument(html, document.title || 'Corvex');
+              return true;
             }
-            return open.apply(window, arguments);
+            return false;
+          }
+
+          var nativeOpen = window.open;
+          window.open = function (url) {
+            if (url) {
+              return nativeOpen.apply(window, arguments);
+            }
+            // Документ, который веб собирается напечатать. Возвращаем объект с
+            // тем же минимальным набором полей, что использует openPrintWindow
+            // (document.write/close, focus, opener), чтобы код веба не менялся.
+            var buffer = '';
+            var stub = {
+              opener: null,
+              closed: false,
+              focus: function () {},
+              addEventListener: function () {},
+              removeEventListener: function () {},
+              print: function () {},
+              close: function () {},
+              document: {
+                open: function () { buffer = ''; },
+                write: function (chunk) { buffer += String(chunk == null ? '' : chunk); },
+                writeln: function (chunk) { buffer += String(chunk == null ? '' : chunk) + '\n'; },
+                close: function () {
+                  var html = buffer;
+                  buffer = '';
+                  if (html && !deliverPrint(html)) {
+                    var api = bridge();
+                    if (api && api.unsupported) { api.unsupported('print'); }
+                  }
+                }
+              }
+            };
+            return stub;
           };
 
           document.addEventListener('click', function (event) {
