@@ -115,10 +115,14 @@ fun WebShellScreen(
     // и без этого в интерфейсе было бы «файл».
     val pendingShare = remember(sharedFileUris) {
         val uris = sharedFileUris.orEmpty()
+        // `displayName` возвращает `String?`: имя спрашивают у провайдера, и
+        // он вправе его не отдать. `ShellSharePayload.of` ждёт
+        // `List<String>?` — либо все имена, либо ни одного, — поэтому `null`
+        // от одного файла не должен превращать весь список в `List<String?>`.
         val names = uris.map { uri ->
             ShellShare.displayName(context.contentResolver, android.net.Uri.parse(uri))
         }
-        ShellSharePayload.of(sharedFileUris, names)
+        ShellSharePayload.of(sharedFileUris, names.map { it ?: "" })
     }
 
     // Что уже отдано странице. Без этого один и тот же файл уехал бы дважды:

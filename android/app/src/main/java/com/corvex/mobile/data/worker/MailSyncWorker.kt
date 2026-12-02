@@ -104,7 +104,10 @@ class MailSyncWorker(
         val prefs = applicationContext.getSharedPreferences(PREFS_SERVER, Context.MODE_PRIVATE)
         val hadState = prefs.contains(KEY_IDS)
         val previous: Set<String>? = if (hadState) {
-            prefs.getStringSet(KEY_IDS, emptySet()).orEmpty()
+            // `getStringSet` возвращает саму коллекцию из SharedPreferences:
+            // менять её нельзя, поэтому копируем. Тип при этом MutableSet —
+            // как Set<String> компилятор её не примет, нужен явный toSet().
+            prefs.getStringSet(KEY_IDS, emptySet()).orEmpty().toSet()
         } else {
             null
         }
@@ -153,7 +156,7 @@ class MailSyncWorker(
     private fun previousKnown(context: Context): Known {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return Known(
-            ids = prefs.getStringSet(KEY_IDS, emptySet()).orEmpty(),
+            ids = prefs.getStringSet(KEY_IDS, emptySet()).orEmpty().toSet(),
             totalUnread = prefs.getInt(KEY_UNREAD, 0)
         )
     }
