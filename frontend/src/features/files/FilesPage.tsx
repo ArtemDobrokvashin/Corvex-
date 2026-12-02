@@ -17,6 +17,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import SidebarSlot, { useSidebarSlotContext } from '../../components/SidebarSlot';
 import { Notice } from '../../components/ui';
 import { usePreview } from '../preview/PreviewProvider';
@@ -119,14 +120,30 @@ const ROW_ACTIONS =
 const INPUT_CLASS =
   'h-10 w-full rounded-lg border border-line-control bg-surface px-3 text-[13.5px] text-ink placeholder:text-faint focus:border-accent focus:ring-2 focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-60';
 
+/**
+ * Событие оболочки Android: «человек поделился файлами из другого приложения».
+ *
+ * <p>Приходит из нативного слоя (`ShellShare` → `window.__corvexShellShare`),
+ * потому что `ACTION_SEND` не доходит до страницы: интент получает Activity.
+ * Деталь — `{ uris: string[], names: string[] }`, адреса `content://`.</p>
+ */
+export const SHARE_EVENT = 'corvex-share-files';
+
 const CARD_CLASS =
   'my-auto w-full max-w-md rounded-xl border border-line bg-surface p-5 shadow-pop';
 
 export default function FilesPage() {
   const { t, locale } = useI18n();
   const { onCloseNavigation } = useSidebarSlotContext();
+  // Папка, присланная извне (`/files?folder=<id>`): так файл из другого
+  // приложения попадает в выбранную папку, а не в корень. Берём из роутера, а
+  // не из `window.location`: в SPA адрес живёт в роутере, и при внутренней
+  // навигации window.location отстаёт. Читаем при создании состояния, чтобы
+  // первый же запрос списка шёл уже в эту папку.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [initialFolder] = useState(() => searchParams.get('folder'));
   const [view, setView] = useState<DriveView>('files');
-  const [parentId, setParentId] = useState<string | null>(null);
+  const [parentId, setParentId] = useState<string | null>(initialFolder);
   const [trail, setTrail] = useState<Crumb[]>([]);
   const [nodes, setNodes] = useState<DriveNode[]>([]);
   const [usage, setUsage] = useState<DriveUsage | null>(null);
@@ -140,6 +157,7 @@ export default function FilesPage() {
   const [uploadFailures, setUploadFailures] = useState<string[]>([]);
   const [dragging, setDragging] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
+
   const fileInput = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const listSequence = useRef(0);
@@ -258,9 +276,45 @@ export default function FilesPage() {
     [view, parentId, reloadList, reloadUsage, t, locale],
   );
 
+  /**
+   * Файлы, присланные из другого приложения.
+   *
+   * <p>`content://` в WebView читается так же, как выбранный вручную файл:
+   * форма с `fetch` открывает его через нативный загрузчик. Поэтому путь
+   * загрузки один — тот же `uploadFiles`, что и у кнопки «Загрузить».</p>
+   */
+  useEffect(() => {
+    const onShare = async (event: Event) => {
+      const detail = (event as CustomEvent<{ uris?: string[]; names?: string[] }>).detail;
+      const uris = detail?.uris ?? [];
+      if (uris.length === 0) return;
+      const files: File[] = [];
+      for (let index = 0; index < uris.length; index += 1) {
+        const uri = uris[index];
+        const name = detail?.names?.[index] || `файл-${index + 1}`;
+        try {
+          const response = await fetch(uri);
+          if (!response.ok) continue;
+          const blob = await response.blob();
+          files.push(new File([blob], name, { type: blob.type || 'application/octet-stream' }));
+        } catch {
+          // Один недоступный файл не должен отменять остальные: о неудачах
+          // сообщит uploadFailures ниже.
+          setUploadFailures((current) => [...current, name]);
+        }
+      }
+      if (files.length > 0) await uploadFiles(files);
+    };
+    window.addEventListener(SHARE_EVENT, onShare);
+    return () => window.removeEventListener(SHARE_EVENT, onShare);
+  }, [uploadFiles]);
+
   const openFolder = (folder: DriveNode) => {
     setTrail((current) => [...current, { id: folder.id, name: folder.name }]);
     setParentId(folder.id);
+    // Адрес папки в URL: иначе обновление страницы в приложении возвращает в
+    // корень, а ссылку на папку нельзя передать.
+    setSearchParams({ folder: folder.id }, { replace: true });
     setNodes([]);
     setQuery('');
     setNotice('');
@@ -269,7 +323,12 @@ export default function FilesPage() {
   const goTo = (index: number) => {
     const next = trail.slice(0, index);
     setTrail(next);
-    setParentId(next.length ? next[next.length - 1].id : null);
+    const nextParent = next.length ? next[next.length - 1].id : null;
+    setParentId(nextParent);
+    // Адрес папки живёт в URL, поэтому «назад» в приложении возвращает в
+    // родительскую папку, а не в корень.
+    if (nextParent) setSearchParams({ folder: nextParent }, { replace: true });
+    else setSearchParams({}, { replace: true });
     setNodes([]);
     setQuery('');
     setNotice('');
@@ -280,6 +339,8 @@ export default function FilesPage() {
     // раздела ящик должен закрыться, иначе он закрывает сам список файлов.
     onCloseNavigation?.();
     setView(next);
+    // Другой раздел — другой список: адрес папки из предыдущего не при чём.
+    setSearchParams({}, { replace: true });
     setTrail([]);
     setParentId(null);
     setNodes([]);

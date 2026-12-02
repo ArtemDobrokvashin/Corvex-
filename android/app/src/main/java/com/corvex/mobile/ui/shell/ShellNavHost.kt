@@ -21,6 +21,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -64,11 +65,24 @@ fun ShellNavHost(
      */
     fileChooser: ShellFileChooser? = null,
     /** Refresh-cookie нативного входа — чтобы веб не просил войти заново. */
-    sessionCookie: ShellSession.ShellCookie? = null
+    sessionCookie: ShellSession.ShellCookie? = null,
+    /** Файлы, присланные из другого приложения (`content://`). */
+    sharedFileUris: List<String>? = null,
+    /** Вызывается, когда файлы переданы в страницу и их можно забыть. */
+    onSharedFilesConsumed: () -> Unit = {}
 ) {
     // Раздел хранится именем, а не enum: так он переживает восстановление
     // после смерти процесса и не ломается при переименовании константы.
     var sectionName by rememberSaveable { mutableStateOf(ShellSection.MAIL.name) }
+
+    // Присланный файл открывает «Файлы»: там веб-клиент умеет загружать его в
+    // хранилище. Раздел меняем до первого кадра, чтобы человек не увидел, как
+    // приложение «прыгает» из почты в файлы.
+    LaunchedEffect(sharedFileUris) {
+        if (!sharedFileUris.isNullOrEmpty()) {
+            sectionName = ShellSection.FILES.name
+        }
+    }
     val current = ShellSection.entries.firstOrNull { it.name == sectionName } ?: ShellSection.MAIL
 
     // Тёмная тема: нативные элементы вокруг WebView обязаны совпадать с
@@ -141,7 +155,9 @@ fun ShellNavHost(
                     onLogout = onLogout,
                     modifier = Modifier.weight(1f),
                     fileChooser = fileChooser,
-                    sessionCookie = sessionCookie
+                    sessionCookie = sessionCookie,
+                    sharedFileUris = if (current == ShellSection.FILES) sharedFileUris else null,
+                    onSharedFilesConsumed = onSharedFilesConsumed
                 )
             }
         }

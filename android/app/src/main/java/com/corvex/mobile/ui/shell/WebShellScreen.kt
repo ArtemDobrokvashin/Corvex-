@@ -96,7 +96,11 @@ fun WebShellScreen(
      * Refresh-cookie нативного входа. Переносится в WebView до первой
      * загрузки: иначе веб-клиент не знает о сессии и показывает вход.
      */
-    sessionCookie: ShellSession.ShellCookie? = null
+    sessionCookie: ShellSession.ShellCookie? = null,
+    /** Файлы, присланные из другого приложения: `content://`-адреса. */
+    sharedFileUris: List<String>? = null,
+    /** Файлы приняты страницей — снаружи их можно забыть. */
+    onSharedFilesConsumed: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val currentLogout by rememberUpdatedState(onLogout)
@@ -104,6 +108,10 @@ fun WebShellScreen(
     // результат), показываем в одном месте — иначе два Toasts подряд
     // перекрывают друг друга.
     var downloadMessage by remember { mutableStateOf<String?>(null) }
+
+    // Присланные извне файлы: пока страница не готова, держим их здесь.
+    // Меняется только при новом наборе файлов — ключ remember привязан к нему.
+    val pendingShare = remember(sharedFileUris) { ShellSharePayload.of(sharedFileUris) }
 
     // Кнопка «назад» на телефоне должна ходить по истории веба, а не сразу
     // закрывать приложение: после «Чаты → Комната» ожидание — вернуться в чаты.
@@ -177,6 +185,7 @@ fun WebShellScreen(
 
     val webView = remember(webViewGeneration) {
         WebView(context).apply {
+            val self = this
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
@@ -208,10 +217,27 @@ fun WebShellScreen(
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
 
-            addJavascriptInterface(
-                WebShellBridge(onLogout = { currentLogout() }, onReady = { loading = false }),
-                WebShellScript.JS_INTERFACE_NAME
+            val shellBridge = WebShellBridge(
+                onLogout = { currentLogout() },
+                onReady = {
+                    loading = false
+                    // Страница готова — отдаём ей присланные файлы. Это
+                    // происходит уже после монтирования React, поэтому
+                    // потерять событие нельзя (в отличие от `onPageFinished`).
+                    val payload = pendingShare
+                    if (payload != null) {
+                        self.post {
+                            self.evaluateJavascript(
+                                "window.__corvexShellShare && window.__corvexShellShare(" +
+                                    org.json.JSONObject.quote(payload) + ")",
+                                null
+                            )
+                            onSharedFilesConsumed()
+                        }
+                    }
+                }
             )
+            addJavascriptInterface(shellBridge, WebShellScript.JS_INTERFACE_NAME)
             // Скачивание: веб отдаёт файл кусками, пишем в «Загрузки».
             addJavascriptInterface(
                 downloadBridge,
@@ -257,6 +283,7 @@ fun WebShellScreen(
                     // `load` уже отработал до внедрения.
                     view.evaluateJavascript(WebShellScript.HOOK, null)
                     view.evaluateJavascript(ShellDownloadScript.HOOK, null)
+                    view.evaluateJavascript(ShellShare.SUBMIT_SCRIPT, null)
                 }
 
                 override fun onReceivedError(
@@ -300,6 +327,7 @@ fun WebShellScreen(
                     canGoBack = view.canGoBack()
                     view.evaluateJavascript(WebShellScript.HOOK, null)
                     view.evaluateJavascript(ShellDownloadScript.HOOK, null)
+                    view.evaluateJavascript(ShellShare.SUBMIT_SCRIPT, null)
                 }
             }
         }

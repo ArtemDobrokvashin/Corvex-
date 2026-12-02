@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLocaleStore } from '../../i18n';
 import { ApiError } from '../../api/httpClient';
 import { driveApi, type DriveNode } from '../../api/driveApi';
-import FilesPage from './FilesPage';
+import FilesPage, { SHARE_EVENT } from './FilesPage';
 
 vi.mock('../../api/driveApi', async () => {
   const actual = await vi.importActual<typeof import('../../api/driveApi')>('../../api/driveApi');
@@ -161,10 +161,10 @@ afterEach(async () => {
   Reflect.deleteProperty(navigator, 'clipboard');
 });
 
-async function render() {
+async function render(initialEntry = '/files') {
   await act(async () => {
     root.render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <FilesPage />
       </MemoryRouter>,
     );
@@ -526,5 +526,76 @@ describe('Файлы: личный диск', () => {
     await flush();
 
     expect(dialog()).toBeNull();
+  });
+});
+
+describe('Файлы: share-таргет Android', () => {
+  it('загружает файл, присланный из другого приложения', async () => {
+    // Событие приходит из нативного слоя: ACTION_SEND до страницы не доходит.
+    const contentBlob = new Blob(['договор'], { type: 'application/pdf' });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, blob: async () => contentBlob }));
+    vi.mocked(driveApi.upload).mockResolvedValue(pdfFile);
+
+    await render('/files?folder=folder-1');
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent(SHARE_EVENT, {
+          detail: { uris: ['content://com.android.providers.media/doc/1'], names: ['Договор.pdf'] },
+        }),
+      );
+    });
+    await settle();
+
+    expect(driveApi.upload).toHaveBeenCalledTimes(1);
+    const [parentId, file] = vi.mocked(driveApi.upload).mock.calls[0];
+    // Файл обязан попасть в папку из адреса, а не в корень.
+    expect(parentId).toBe('folder-1');
+    expect(file.name).toBe('Договор.pdf');
+    expect(file.type).toBe('application/pdf');
+    vi.unstubAllGlobals();
+  });
+
+  it('недоступный файл не отменяет остальные', async () => {
+    const contentBlob = new Blob(['x'], { type: 'text/plain' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (uri: string) => {
+        if (uri.includes('broken')) return { ok: false, blob: async () => contentBlob };
+        return { ok: true, blob: async () => contentBlob };
+      }),
+    );
+    vi.mocked(driveApi.upload).mockResolvedValue(pdfFile);
+
+    await render();
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent(SHARE_EVENT, {
+          detail: {
+            uris: ['content://broken/1', 'content://ok/2'],
+            names: ['битый.bin', 'нормальный.txt'],
+          },
+        }),
+      );
+    });
+    await settle();
+
+    expect(driveApi.upload).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  it('открывает папку из ?folder= сразу, без промежуточного корня', async () => {
+    // Так оболочка отдаёт файл из другого приложения в выбранную папку: веб
+    // обязан открыть её, иначе файл уедет в корень диска.
+    vi.mocked(driveApi.list).mockResolvedValue([childFolder]);
+    await render('/files?folder=folder-1');
+
+    expect(driveApi.list).toHaveBeenCalledWith('folder-1', 'files', '');
+    expect(container.textContent).toContain('Архив');
+  });
+
+  it('без параметра открывает корень', async () => {
+    await render('/files');
+
+    expect(driveApi.list).toHaveBeenCalledWith(null, 'files', '');
   });
 });

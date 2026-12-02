@@ -12,6 +12,9 @@ import androidx.core.content.ContextCompat
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.rememberNavController
@@ -28,6 +31,7 @@ import com.corvex.mobile.ui.shell.ShellCookies
 import com.corvex.mobile.ui.shell.ShellFileChooser
 import com.corvex.mobile.ui.shell.ShellNavHost
 import com.corvex.mobile.ui.shell.ShellPrint
+import com.corvex.mobile.ui.shell.ShellShare
 import com.corvex.mobile.ui.shell.ShellSession
 import com.corvex.mobile.ui.theme.CorvexTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -68,9 +72,20 @@ class MainActivity : ComponentActivity() {
     /** Разрешение запрашиваем один раз за запуск: навязчивые диалоги хуже отказа. */
     private var storagePermissionAsked = false
 
+    /**
+     * Файлы, присланные из другого приложения.
+     *
+     * <p>`null` — ничего не присылали. Хранится в состоянии Activity, потому
+     * что оболочка пересоздаёт WebView при смене раздела и при повороте: файлы
+     * должны пережить и то и другое, иначе «поделиться» сработает только при
+     * первом открытии.</p>
+     */
+    private var sharedFiles by mutableStateOf<List<String>?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         shellFileChooser = ShellFileChooser(this)
+        sharedFiles = receivedShareUris(intent)
         requestNotificationPermissionIfNeeded()
         requestStoragePermissionIfNeeded()
         // Порядок важен. Оболочка — основной путь: она показывает тот же
@@ -103,12 +118,18 @@ class MainActivity : ComponentActivity() {
                     composable("shell") {
                         // Адрес берём из TokenStore: он уже проверен на входе.
                         val serverUrl = tokenStore.serverUrl.orEmpty()
+                        // Присланные файлы открывают раздел «Файлы»: там веб
+                        // умеет загружать их в хранилище, и второй путь
+                        // загрузки (нативный) не нужен.
+                        val shared = sharedFiles
                         // Читаем один раз на вход в раздел, а не на каждую
                         // рекомпозицию: Keystore — это всё-таки чтение с диска.
                         val sessionCookie = remember { ShellSession.refreshCookie(tokenStore) }
                         ShellNavHost(
                             serverUrl = serverUrl,
                             fileChooser = shellFileChooser,
+                            sharedFileUris = shared,
+                            onSharedFilesConsumed = { sharedFiles = null },
                             // Нативный вход хранит refresh-cookie в Keystore, а
                             // веб ждёт её в cookie WebView.
                             sessionCookie = sessionCookie,
@@ -173,6 +194,39 @@ class MainActivity : ComponentActivity() {
             return
         }
         super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    /**
+     * Новый интент при уже открытом приложении.
+     *
+     * <p>`launchMode` здесь стандартный, поэтому второе «Поделиться» создаёт
+     * новый экземпляр Activity. Но если система переиспользует задачу,
+     * приходит `onNewIntent` — и файлы иначе потерялись бы.</p>
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val uris = receivedShareUris(intent) ?: return
+        sharedFiles = uris
+    }
+
+    /**
+     * Адреса файлов из `ACTION_SEND` / `ACTION_SEND_MULTIPLE`.
+     *
+     * <p>Схему проверяет {@link ShellShare.sanitizeUri}: `file://` и прочее
+     * из чужого интента в страницу не попадает. Пустой список возвращается
+     * как `null` — «ничего не прислали», а не «прислали ноль файлов».</p>
+     */
+    private fun receivedShareUris(intent: Intent?): List<String>? {
+        intent ?: return null
+        if (intent.action != Intent.ACTION_SEND && intent.action != Intent.ACTION_SEND_MULTIPLE) {
+            return null
+        }
+        val raw = when (intent.action) {
+            Intent.ACTION_SEND -> listOfNotNull(intent.getParcelableExtra(Intent.EXTRA_STREAM))
+            else -> intent.getParcelableArrayListExtra<android.net.Uri>(Intent.EXTRA_STREAM).orEmpty()
+        }
+        val uris = raw.mapNotNull { ShellShare.sanitizeUri(it?.toString()) }
+        return uris.takeIf { it.isNotEmpty() }
     }
 
     override fun onDestroy() {
