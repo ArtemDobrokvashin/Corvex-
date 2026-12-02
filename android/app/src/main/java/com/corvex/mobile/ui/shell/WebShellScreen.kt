@@ -16,6 +16,7 @@ import android.webkit.WebView
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.corvex.mobile.R
 import com.corvex.mobile.ui.theme.CorvexColors
+import com.corvex.mobile.ui.theme.CorvexDarkColors
 import android.widget.Toast
 
 /**
@@ -198,7 +200,11 @@ fun WebShellScreen(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
-            setBackgroundColor(android.graphics.Color.WHITE)
+            // Фон WebView до отрисовки страницы: белый в тёмной теме — это
+            // вспышка на весь экран при каждом переходе между разделами.
+            setBackgroundColor(
+                if (isSystemInDarkTheme()) 0xFF0A0B0D.toInt() else android.graphics.Color.WHITE
+            )
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
 
@@ -386,7 +392,7 @@ fun WebShellScreen(
                     text = stringResource(R.string.shell_server_unavailable, serverUrl) +
                         "\n" + stringResource(R.string.shell_server_unavailable_hint),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = CorvexColors.Ink
+                    color = if (isSystemInDarkTheme()) CorvexDarkColors.Ink else CorvexColors.Ink
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 // Без кнопки единственный выход — уйти из раздела и вернуться,

@@ -1,6 +1,7 @@
 package com.corvex.mobile.ui.shell
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.corvex.mobile.ui.theme.CorvexColors
+import com.corvex.mobile.ui.theme.CorvexDarkColors
 
 /**
  * Нативная оболочка: нижняя навигация вокруг веб-экрана.
@@ -69,12 +71,21 @@ fun ShellNavHost(
     var sectionName by rememberSaveable { mutableStateOf(ShellSection.MAIL.name) }
     val current = ShellSection.entries.firstOrNull { it.name == sectionName } ?: ShellSection.MAIL
 
+    // Тёмная тема: нативные элементы вокруг WebView обязаны совпадать с
+    // тем, что рисует веб (он переключается сам, по data-theme). Иначе
+    // панель и экран ошибки светятся белым на тёмном клиенте.
+    val dark = isSystemInDarkTheme()
+    val canvas = if (dark) CorvexDarkColors.Canvas else CorvexColors.Canvas
+    val chrome = if (dark) CorvexDarkColors.Chrome else CorvexColors.Chrome
+    val accent = if (dark) CorvexDarkColors.Accent else CorvexColors.Accent
+    val faint = if (dark) CorvexDarkColors.Faint else CorvexColors.Faint
+
     Scaffold(
-        containerColor = CorvexColors.Canvas,
+        containerColor = canvas,
         bottomBar = {
             NavigationBar(
                 modifier = Modifier.height(56.dp),
-                containerColor = CorvexColors.Chrome,
+                containerColor = chrome,
                 tonalElevation = 0.dp
             ) {
                 ShellSection.entries.forEach { item ->
@@ -89,11 +100,11 @@ fun ShellNavHost(
                             )
                         },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = CorvexColors.Accent,
-                            selectedTextColor = CorvexColors.Accent,
-                            indicatorColor = CorvexColors.AccentSoft,
-                            unselectedIconColor = CorvexColors.Faint,
-                            unselectedTextColor = CorvexColors.Faint
+                            selectedIconColor = accent,
+                            selectedTextColor = accent,
+                            indicatorColor = if (dark) CorvexDarkColors.AccentSoft else CorvexColors.AccentSoft,
+                            unselectedIconColor = faint,
+                            unselectedTextColor = faint
                         )
                     )
                 }

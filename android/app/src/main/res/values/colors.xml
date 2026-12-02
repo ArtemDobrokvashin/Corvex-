@@ -3,6 +3,10 @@
     <!-- Значения совпадают с frontend/tailwind.config.js и с ui/theme/Color.kt. -->
     <color name="corvex_canvas">#F8FAFC</color>
     <color name="corvex_chrome">#FFFFFF</color>
+    <!-- Тёмная палитра: те же значения, что [data-theme="dark"] в
+         frontend/src/index.css. Используются только в values-night. -->
+    <color name="corvex_canvas_dark">#0A0B0D</color>
+    <color name="corvex_chrome_dark">#121316</color>
     <color name="corvex_accent">#1D63ED</color>
     <color name="corvex_ic_launcher_background">#1D63ED</color>
 </resources>

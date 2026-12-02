@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-      Тёмной темы в продукте пока нет, поэтому ночью окно остаётся светлым:
-      системная автоматическая инверсия дала бы белый текст на белом фоне.
+      Тёмная тема есть в вебе (`[data-theme="dark"]`), поэтому ночью окно
+      тёмное: иначе при каждом переходе между разделами и при холодном старте
+      экран вспыхивает белым. Значения — те же, что в `index.css`.
+      windowLightStatusBar=false — иначе на тёмном фоне рисуются тёмные часы.
     -->
-    <style name="Theme.Corvex" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/corvex_canvas</item>
-        <item name="android:statusBarColor">@color/corvex_chrome</item>
-        <item name="android:navigationBarColor">@color/corvex_chrome</item>
-        <item name="android:windowLightStatusBar">true</item>
+    <style name="Theme.Corvex" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/corvex_canvas_dark</item>
+        <item name="android:statusBarColor">@color/corvex_chrome_dark</item>
+        <item name="android:navigationBarColor">@color/corvex_chrome_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>
