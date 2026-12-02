@@ -21,6 +21,8 @@ import com.corvex.mobile.ui.chat.ChatScreen
 import com.corvex.mobile.ui.files.FilesScreen
 import com.corvex.mobile.ui.home.HomeScreen
 import com.corvex.mobile.ui.home.HomeViewModel
+import com.corvex.mobile.ui.shell.HasWebServer
+import com.corvex.mobile.ui.shell.ShellNavHost
 import com.corvex.mobile.ui.theme.CorvexTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -42,7 +44,15 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestNotificationPermissionIfNeeded()
-        val startDestination = if (tokenStore.isLoggedIn()) "home" else "login"
+        // Порядок важен. Оболочка — основной путь: она показывает тот же
+        // веб-клиент, что и браузер, и не отстаёт от него. Нативные экраны
+        // остаются для входа и для внешнего IMAP-ящика (mail.ru, Gmail), где
+        // сервера Corvex нет вовсе и веб-клиент открывать нечего.
+        val startDestination = when {
+            tokenStore.serverUrl.isNullOrBlank() -> "login"
+            tokenStore.isLoggedIn() -> "shell"
+            else -> "login"
+        }
 
         setContent {
             CorvexTheme {
@@ -51,8 +61,27 @@ class MainActivity : ComponentActivity() {
                     composable("login") {
                         LoginScreen(
                             onAuthenticated = {
-                                navController.navigate("home") {
+                                // Путь после входа зависит от того, куда вошли:
+                                // в сервер Corvex — в веб-оболочку, во внешний
+                                // IMAP — в нативный список писем.
+                                val target = if (HasWebServer.of(tokenStore)) "shell" else "home"
+                                navController.navigate(target) {
                                     popUpTo("login") { inclusive = true }
+                                }
+                            }
+                        )
+                    }
+                    composable("shell") {
+                        // Адрес берём из TokenStore: он уже проверен на входе.
+                        val serverUrl = tokenStore.serverUrl.orEmpty()
+                        ShellNavHost(
+                            serverUrl = serverUrl,
+                            onLogout = {
+                                // Веб вышел: стираем токен и cookie, иначе
+                                // следующий запуск откроет удалённую сессию.
+                                tokenStore.clearAuth()
+                                navController.navigate("login") {
+                                    popUpTo("shell") { inclusive = true }
                                 }
                             }
                         )

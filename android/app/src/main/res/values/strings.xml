@@ -2,4 +2,7 @@
 <resources>
     <!-- Имя приложения под иконкой на телефоне.  -->
     <string name="app_name">Corvex</string>
+    <!-- Экран веб-оболочки: текст показывается, когда сервер не ответил. -->
+    <string name="shell_server_unavailable">Сервер недоступен: %1$s</string>
+    <string name="shell_server_unavailable_hint">Проверьте адрес и сеть, затем вернитесь назад.</string>
 </resources>

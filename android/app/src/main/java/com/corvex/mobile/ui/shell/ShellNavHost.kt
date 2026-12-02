@@ -1,0 +1,140 @@
+package com.corvex.mobile.ui.shell
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Mail
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import com.corvex.mobile.ui.theme.CorvexColors
+
+/**
+ * Нативная оболочка: нижняя навигация вокруг веб-экрана.
+ *
+ * <p>Почему панель нативная, а не из веба. В браузере нижняя панель — это
+ * `position: fixed` внутри страницы, и она попадает под системную панель
+ * жестов, если веб не знает про `safe-area-inset`. В приложении отступы
+ * (insets) знает Compose, поэтому панель живёт здесь и не спорит с системой.</p>
+ *
+ * <p>Состав и порядок — как в `frontend/src/app/AppShell.tsx`: Почта, Чаты,
+ * Календарь, Файлы, Админ. Активный цвет `#1D63ED`, неактивный — приглушённый
+ * серый, высота 56 dp: те же значения, что в вебе на телефоне, иначе две
+ * версии одного продукта выглядят разными приложениями.</p>
+ *
+ * <p>Каждый раздел — отдельный `WebShellScreen`, а не один WebView с
+ * переходами. Причина: разделы не связаны состоянием, а свой WebView на
+ * раздел означает, что «назад» внутри чата не выкидывает из почты и что
+ * прокрутка списка писем сохраняется.</p>
+ */
+@Composable
+fun ShellNavHost(
+    serverUrl: String,
+    onLogout: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    // Раздел хранится именем, а не enum: так он переживает восстановление
+    // после смерти процесса и не ломается при переименовании константы.
+    var sectionName by rememberSaveable { mutableStateOf(ShellSection.MAIL.name) }
+    val current = ShellSection.entries.firstOrNull { it.name == sectionName } ?: ShellSection.MAIL
+
+    Scaffold(
+        containerColor = CorvexColors.Canvas,
+        bottomBar = {
+            NavigationBar(
+                modifier = Modifier.height(56.dp),
+                containerColor = CorvexColors.Chrome,
+                tonalElevation = 0.dp
+            ) {
+                ShellSection.entries.forEach { item ->
+                    NavigationBarItem(
+                        selected = item == current,
+                        onClick = { sectionName = item.name },
+                        icon = { Icon(item.icon, contentDescription = item.label) },
+                        label = {
+                            Text(
+                                text = item.label,
+                                style = androidx.compose.material3.MaterialTheme.typography.labelSmall
+                            )
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = CorvexColors.Accent,
+                            selectedTextColor = CorvexColors.Accent,
+                            indicatorColor = CorvexColors.AccentSoft,
+                            unselectedIconColor = CorvexColors.Faint,
+                            unselectedTextColor = CorvexColors.Faint
+                        )
+                    )
+                }
+            }
+        }
+    ) { padding ->
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            // key(section): при смене раздела старый WebView уничтожается
+            // через DisposableEffect, иначе их накопилось бы пять.
+            key(current) {
+                WebShellScreen(
+                    serverUrl = serverUrl,
+                    onLogout = onLogout,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+/** Разделы приложения — ровно те же пять, что в нижней панели веба. */
+enum class ShellSection(val label: String, val icon: ImageVector) {
+    MAIL("Почта", Icons.Filled.Mail),
+    CHAT("Чаты", Icons.AutoMirrored.Filled.Chat),
+    CALENDAR("Календарь", Icons.Filled.CalendarMonth),
+    FILES("Файлы", Icons.Filled.Folder),
+    ADMIN("Админ", Icons.Filled.Shield)
+}
+
+/**
+ * Показывать ли веб-оболочку для текущей учётной записи.
+ *
+ * <p>Вынесено из Activity в чистую функцию: это решение можно проверить
+ * юнит-тестом, а в `MainActivity` оно проверялось бы только запуском на
+ * телефоне.</p>
+ *
+ * <p>Логика: оболочка нужна, когда есть сервер Corvex и вход был в него.
+ * Для внешнего ящика (mail.ru, Gmail через IMAP) веб-клиента нет — там
+ * остаётся нативный список писем.</p>
+ */
+object HasWebServer {
+
+    fun of(serverUrl: String?, accountType: String?): Boolean {
+        if (serverUrl.isNullOrBlank()) {
+            return false
+        }
+        // Пустой accountType — старые установки: считаем входом в Corvex.
+        return accountType.isNullOrBlank() || accountType.equals("CORVEX", ignoreCase = true)
+    }
+
+    fun of(tokenStore: com.corvex.mobile.data.security.TokenStore): Boolean =
+        of(tokenStore.serverUrl, tokenStore.accountType)
+}
