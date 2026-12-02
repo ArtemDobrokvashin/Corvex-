@@ -4,17 +4,17 @@
 # Почему шаблон, а не готовый файл: у автоматизации нет права `workflows`, поэтому
 # файлы в `.github/workflows/` она пушить не может (так же лежит `e2e-job.yml`).
 #
-# ВАЖНО: джоба не заработает, пока в репозитории нет Gradle wrapper — `gradlew`,
-# `gradlew.bat` и `gradle/wrapper/gradle-wrapper.jar`. Сейчас есть только
-# `gradle-wrapper.properties`. Первая команда ниже упадёт с `gradlew: not found`,
-# и это будет правильный сигнал, а не ложная зелёная галочка.
+# Wrapper в проекте есть (`gradlew`, `gradlew.bat`, `gradle/wrapper/`), поэтому
+# джоба работает как есть.
 #
-# Как положить wrapper в проект (на машине с Android Studio или с интернетом):
-#   cd android
-#   gradle wrapper --gradle-version 8.10.2 --distribution-type bin
-#   git add gradlew gradlew.bat gradle/wrapper/gradle-wrapper.jar
-#   git commit -m "android: gradle wrapper"
-# После этого джоба станет осмысленной.
+# Зачем это нужно, если есть шаблон. Kotlin в проекте не компилировался нигде:
+# основной CI проверяет Java, frontend и Python. Проверка вычиткой ловит
+# опечатки в тексте, но не неразрешённый импорт и не неверный тип — а именно
+# такие ошибки и появляются в правках оболочки.
+#
+# Как включить (одна команда, нужен человек с правом `workflows` — у
+# автоматизации его нет):
+#   docs/ci/README.md, раздел «Android».
 
   android:
     name: Android / assembleDebug
@@ -31,6 +31,12 @@
         with:
           distribution: temurin
           java-version: "17"
+
+      # На ubuntu-latest Android SDK предустановлен, но версия платформы под
+      # compileSdk 35 и лицензии — нет. Без этого шага сборка падает на
+      # `aapt2`/`platforms;android-35`, и это выглядит как ошибка кода.
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
       # Кэш Gradle: первая сборка тянет Android Gradle Plugin, Compose и Hilt.
       - name: Cache Gradle
@@ -53,7 +59,7 @@
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: corvex-debug-apk
+          name: corvex-debug-apk-${{ github.sha }}
           path: android/app/build/outputs/apk/debug/*.apk
           retention-days: 7
           if-no-files-found: error
