@@ -203,6 +203,16 @@ fun WebShellScreen(
         )
     }
 
+    // Тему читаем здесь, в @Composable-контексте: `isSystemInDarkTheme()` —
+    // тоже @Composable, и внутри `remember { WebView(context).apply { ... } }`
+    // вызвать её нельзя («@Composable invocations can only happen from the
+    // context of a @Composable function»).
+    //
+    // В ключ `remember` её не кладём сознательно: смена темы пересоздала бы
+    // WebView, то есть сбросила бы набранное письмо и прокрутку. Фон под
+    // страницей нужен только до её первой отрисовки, а после этого веб
+    // рисует свою тему сам.
+    val dark = isSystemInDarkTheme()
     val webView = remember(webViewGeneration) {
         WebView(context).apply {
             val self = this
@@ -232,7 +242,7 @@ fun WebShellScreen(
             // Фон WebView до отрисовки страницы: белый в тёмной теме — это
             // вспышка на весь экран при каждом переходе между разделами.
             setBackgroundColor(
-                if (isSystemInDarkTheme()) 0xFF0A0B0D.toInt() else android.graphics.Color.WHITE
+                if (dark) 0xFF0A0B0D.toInt() else android.graphics.Color.WHITE
             )
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
