@@ -45,16 +45,6 @@ object ShellShare {
     fun targetPath(): String = FILES_PATH
 
     /**
-     * Пауза после загрузки страницы перед передачей файлов.
-     *
-     * <p>`onPageFinished` наступает до того, как React смонтирует обработчик
-     * события, поэтому сразу отдать файлы — значит отдать их в пустоту.
-     * Пауза короткая: она нужна только на монтирование, а не на сеть.
-     * Приёмник, который веб ищет в `window`, объявлен в {@link #SUBMIT_SCRIPT}.</p>
-     */
-    const val POST_LOAD_DELAY_MS: Long = 1_200
-
-    /**
      * Что страница получает от приложения.
      *
      * <p>Только адреса `content://` и имена. Схему проверяем до вызова
@@ -112,20 +102,36 @@ object ShellShare {
      * Скрипт приёма файлов в странице.
      *
      * <p>Событие `corvex-share-files` — единственный контракт между оболочкой
-     * и вебом. Если веб его не слушает (старая версия на сервере), файл
-     * просто не появится — и это заметно, потому что приложение скажет
-     * «не удалось передать файл», а не промолчит.</p>
+     * и вебом. Но `onReady` приходит, когда React отрисовал оболочку, а раздел
+     * «Файлы» может смонтироваться позже (ленивый маршрут). Поэтому файл
+     * кладётся в очередь, а страница сама сообщает о готовности через
+     * `window.__corvexShareReady()` — уже после того, как навесила
+     * обработчик. Без этого файл терялся бы молча: `dispatchEvent` без
+     * слушателя — не ошибка, а тишина.</p>
      */
     val SUBMIT_SCRIPT: String = """
         (function () {
-          if (window.__corvexShareBridge) { return; }
-          window.__corvexShareBridge = true;
+          if (window.__corvexShellShare) { return; }
+          var queue = [];
+          var listening = false;
+          function flush() {
+            if (!listening) { return; }
+            while (queue.length > 0) {
+              var payload = queue.shift();
+              try {
+                window.dispatchEvent(
+                  new CustomEvent('corvex-share-files', { detail: JSON.parse(payload) })
+                );
+              } catch (e) { /* битый payload — не повод ронять страницу */ }
+            }
+          }
           window.__corvexShellShare = function (payload) {
-            try {
-              window.dispatchEvent(new CustomEvent('corvex-share-files', { detail: JSON.parse(payload) }));
-              return true;
-            } catch (e) { return false; }
+            if (!payload) { return false; }
+            queue.push(payload);
+            flush();
+            return true;
           };
+          window.__corvexShareReady = function () { listening = true; flush(); };
         })();
     """.trimIndent()
 

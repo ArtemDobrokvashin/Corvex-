@@ -86,6 +86,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         shellFileChooser = ShellFileChooser(this)
         sharedFiles = receivedShareUris(intent)
+        // Интент забрали: после пересоздания Activity (поворот) файлы пришли
+        // бы повторно и загрузились бы дважды.
+        intent?.action = null
         requestNotificationPermissionIfNeeded()
         requestStoragePermissionIfNeeded()
         // Порядок важен. Оболочка — основной путь: она показывает тот же
@@ -207,6 +210,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         val uris = receivedShareUris(intent) ?: return
         sharedFiles = uris
+        intent.action = null
     }
 
     /**

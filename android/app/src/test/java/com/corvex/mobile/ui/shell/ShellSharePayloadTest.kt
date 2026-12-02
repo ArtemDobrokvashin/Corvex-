@@ -37,6 +37,29 @@ class ShellSharePayloadTest {
     }
 
     @Test
+    fun `имя остаётся при своём адресе после отбрасывания`() {
+        // Отброшенный адрес не должен сдвигать имена: иначе «Договор»
+        // уедет с содержимым «Сметы», и это заметят уже в бухгалтерии.
+        val payload = ShellSharePayload.of(
+            listOf("file:///sdcard/x.pdf", "content://media/2"),
+            listOf("Плохой.pdf", "Хороший.pdf")
+        )!!
+        assertTrue(payload.contains("\"content://media/2\""))
+        assertTrue(payload.contains("\"Хороший.pdf\""))
+        assertTrue(!payload.contains("Плохой.pdf"))
+    }
+
+    @Test
+    fun `имя файла берётся из адреса, если провайдер его не дал`() {
+        // `content://.../1234` — это идентификатор, а не имя: «1234» в
+        // интерфейсе хуже честного «файл».
+        val payload = ShellSharePayload.of(listOf("content://media/downloads/Договор.pdf"), emptyList())!!
+        assertTrue(payload.contains("Договор.pdf"))
+        val anonymous = ShellSharePayload.of(listOf("content://media/1234"), emptyList())!!
+        assertTrue(anonymous.contains(ShellSharePayload.FALLBACK_NAME))
+    }
+
+    @Test
     fun `количество файлов ограничено`() {
         // Проводник может прислать сотни файлов сразу: сотни одновременных
         // fetch — это гарантированный отказ сервера.

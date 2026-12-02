@@ -18,8 +18,8 @@ android {
         // Номер сборки растёт с каждой правкой, которую пользователь ставит
         // на телефон. Без этого «ничего не поменялось» невозможно проверить:
         // старый APK и несработавшая правка выглядят одинаково.
-        versionCode = 14
-        versionName = "0.2.4"
+        versionCode = 15
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

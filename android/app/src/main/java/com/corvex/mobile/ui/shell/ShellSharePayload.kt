@@ -14,22 +14,37 @@ object ShellSharePayload {
     /**
      * JSON для страницы или `null`, если файлов нет.
      *
-     * <p>Имена берём через {@link ShellShare.displayName} там, где есть
-     * `ContentResolver`; здесь — только адреса и запасные имена из последнего
-     * сегмента пути. Имя нужно для сообщения «загружаю X», а не для загрузки:
-     * загрузку делает веб, и он спросит имя у самого файла.</p>
+     * <p>`names` приходят из `ContentResolver` (провайдер отдаёт настоящее имя
+     * файла; `content://.../1234` сам по себе ничего не говорит). Имена
+     * сопоставляются с адресами **до** фильтрации — иначе после отбрасывания
+     * одного адреса имена съехали бы на единицу и веб загрузил бы «Договор» с
+     * содержимым «Сметы». Если провайдер имени не дал, берём последний сегмент
+     * адреса только когда он похож на имя файла.</p>
      */
-    fun of(uris: List<String>?): String? {
+    fun of(uris: List<String>?, names: List<String>? = null): String? {
         if (uris.isNullOrEmpty()) {
             return null
         }
-        val safe = uris.mapNotNull { ShellShare.sanitizeUri(it) }.take(ShellShare.MAX_FILES)
+        val safe = uris
+            .mapIndexedNotNull { index, raw ->
+                ShellShare.sanitizeUri(raw)?.let { uri -> uri to names?.getOrNull(index) }
+            }
+            .take(ShellShare.MAX_FILES)
         if (safe.isEmpty()) {
             return null
         }
-        val names = safe.map { uri ->
-            Uri.parse(uri).lastPathSegment?.substringAfterLast('/') ?: "файл"
+        val resolved = safe.map { (uri, name) ->
+            name?.takeIf { it.isNotBlank() } ?: fallbackName(uri)
         }
-        return ShellShare.payload(safe, names)
+        return ShellShare.payload(safe.map { it.first }, resolved)
     }
+
+    /** Имя по адресу: сегмент пути, если он похож на имя файла, иначе «файл». */
+    private fun fallbackName(uri: String): String {
+        val segment = Uri.parse(uri).lastPathSegment?.substringAfterLast('/').orEmpty()
+        return if (segment.contains('.') && segment.length > 1) segment else FALLBACK_NAME
+    }
+
+    /** Так файл называется в интерфейсе, если провайдер имени не отдал. */
+    const val FALLBACK_NAME: String = "файл"
 }
