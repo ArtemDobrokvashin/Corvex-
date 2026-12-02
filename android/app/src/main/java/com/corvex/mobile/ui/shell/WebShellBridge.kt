@@ -33,7 +33,13 @@ class WebShellBridge(
         onLogout()
     }
 
-    /** Страница отрисовалась: полосу загрузки можно убрать. */
+    /**
+     * Первый кадр приложения отрисован.
+     *
+     * <p>Вызывается дважды: по событию `load` и из MutationObserver на
+     * `#root` (см. {@link WebShellScript}). `onReady` поэтому идемпотентен —
+     * просто снимает полосу загрузки.</p>
+     */
     @JavascriptInterface
     fun ready() {
         onReady()
@@ -229,6 +235,17 @@ object WebShellScript {
             };
           }
 
+          // «Страница загрузилась» и «человек видит интерфейс» — разные
+          // события. Веб — SPA: load наступает, когда пришёл index.html, а
+          // React рисует приложение позже. Полоса загрузки, снятая по load,
+          // оставляла пустой экран без единого признака работы.
+          var root = document.getElementById('root');
+          if (root && window.MutationObserver) {
+            var observer = new MutationObserver(function () {
+              if (root.childElementCount > 0) { observer.disconnect(); tell('ready'); }
+            });
+            observer.observe(root, { childList: true });
+          }
           if (document.readyState === 'complete') { tell('ready'); }
           else { window.addEventListener('load', function () { tell('ready'); }); }
         })();
