@@ -116,6 +116,21 @@ object ShellDownloadScript {
             } catch (e) { fail('встроенный файл повреждён'); }
           }
 
+          // Печать. Веб печатает письмо через print() у невидимого iframe, а
+          // если это не сработало — через window.open('', '_blank') и
+          // document.write. В WebView print() не реализован вовсе, а окно с
+          // документом человеку нечем напечатать. Молчать нельзя: кнопка
+          // «Печать» иначе не делает ничего и не говорит почему.
+          var open = window.open;
+          window.open = function (url) {
+            if (!url) {
+              var api = bridge();
+              if (api && api.unsupported) { api.unsupported('print'); }
+              return null;
+            }
+            return open.apply(window, arguments);
+          };
+
           document.addEventListener('click', function (event) {
             var link = event.target && event.target.closest ? event.target.closest('a[download]') : null;
             if (!link) { return; }

@@ -71,7 +71,9 @@ class ShellDownloadBridge(
      * Серверный адрес: качаем системным менеджером, а не через мост.
      * Аргументы — адрес и имя файла.
      */
-    private val onDownloadUrl: (String, String) -> Unit = { _, _ -> }
+    private val onDownloadUrl: (String, String) -> Unit = { _, _ -> },
+    /** Действие, которое в WebView не поддержать: сейчас это только печать. */
+    private val onUnsupported: (String) -> Unit = {}
 ) {
 
     private var name: String = "file"
@@ -140,6 +142,20 @@ class ShellDownloadBridge(
             return
         }
         onDownloadUrl.invoke(url, ShellDownloads.sanitizeFileName(fileName))
+    }
+
+    /**
+     * Действие, которого в WebView нет.
+     *
+     * <p>Сейчас одно: печать. `window.print()` в WebView не реализован, а
+     * веб печатает письмо именно через него. Без этого сообщения кнопка
+     * «Печать» молча не работает.</p>
+     */
+    @JavascriptInterface
+    fun unsupported(kind: String?) {
+        if (!kind.isNullOrBlank()) {
+            onUnsupported(kind)
+        }
     }
 
     /** Отмена со стороны страницы (например, сеть отвалилась). */

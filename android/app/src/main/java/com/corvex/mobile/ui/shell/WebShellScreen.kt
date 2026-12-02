@@ -135,6 +135,12 @@ fun WebShellScreen(
                 } else {
                     context.getString(R.string.shell_save_failed, name)
                 }
+            },
+            onUnsupported = { kind ->
+                downloadMessage = when (kind) {
+                    "print" -> context.getString(R.string.shell_print_unavailable)
+                    else -> context.getString(R.string.shell_action_unavailable)
+                }
             }
         )
     }

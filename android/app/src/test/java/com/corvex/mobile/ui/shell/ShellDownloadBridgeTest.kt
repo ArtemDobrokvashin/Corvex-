@@ -24,6 +24,7 @@ class ShellDownloadBridgeTest {
     private val failures = mutableListOf<String>()
 
     private val urls = mutableListOf<Pair<String, String>>()
+    private val unsupported = mutableListOf<String>()
 
     private fun bridge() = ShellDownloadBridge(
         save = { saved.add(it) },
@@ -31,7 +32,8 @@ class ShellDownloadBridgeTest {
         // android.util.Base64 в JVM — заглушка; логика от декодера не зависит.
         decode = { java.util.Base64.getDecoder().decode(it) },
         maxBytes = LIMIT,
-        onDownloadUrl = { url, name -> urls.add(url to name) }
+        onDownloadUrl = { url, name -> urls.add(url to name) },
+        onUnsupported = { kind -> unsupported.add(kind) }
     )
 
     @Test
@@ -138,6 +140,18 @@ class ShellDownloadBridgeTest {
         bridge.downloadUrl(null, "a.pdf")
 
         assertTrue(urls.isEmpty())
+    }
+
+    @Test
+    fun `неподдерживаемое действие доходит до экрана`() {
+        // Печать: window.print() в WebView не работает, и человек должен
+        // узнать это, а не гадать, почему кнопка молчит.
+        bridge().unsupported("print")
+
+        assertEquals(listOf("print"), unsupported)
+        bridge().unsupported(null)
+        bridge().unsupported("  ")
+        assertEquals(listOf("print"), unsupported)
     }
 
     @Test

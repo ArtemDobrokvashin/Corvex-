@@ -10,6 +10,9 @@
     <string name="shell_save_failed">Не удалось сохранить файл: %1$s</string>
     <!-- Скачивание по ссылке сервера: файл качает системный менеджер. -->
     <string name="shell_download_started">Скачивается: %1$s (смотреть в «Загрузках»)</string>
+    <!-- Печать: window.print() в WebView не реализован. -->
+    <string name="shell_print_unavailable">Печать в приложении пока недоступна — откройте письмо в браузере</string>
+    <string name="shell_action_unavailable">Это действие пока недоступно в приложении</string>
     <!-- Заголовок системного выбора файла для «скрепки». -->
     <string name="shell_file_picker_title">Выберите файл</string>
 </resources>
