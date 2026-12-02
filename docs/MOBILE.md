@@ -320,26 +320,53 @@ Bearer) теперь не только описано, но и закрепле�
 
 ### 6.1 Собрать APK
 
-Локально (нужны JDK 17 и Android SDK):
+Нужны JDK 17 и Android SDK. Команды различаются по системе — это не
+формальность: `./gradlew` в PowerShell не существует, а `gradlew.bat` не
+запускается из bash. Ещё одна частая ошибка — запускать из корня
+репозитория: `gradlew` лежит в `android/`, а не рядом с `.git`.
 
+**Windows (PowerShell):**
+
+```powershell
+cd C:\corvex-android\android
+.\gradlew.bat testDebugUnitTest assembleDebug
 ```
+
+**macOS / Linux:**
+
+```bash
 cd android
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-APK: `android/app/build/outputs/apk/debug/app-debug.apk`.
-`testDebugUnitTest` запускать до установки: если красные — это видно без
-телефона.
+APK: `android\app\build\outputs\apk\debug\app-debug.apk` (на Windows —
+с обратными слэшами). `testDebugUnitTest` запускать до установки: если
+красные — это видно без телефона.
+
+Если SDK не найден (`SDK location not found`), нужен
+`android/local.properties` со строкой `sdk.dir=...` — путь к SDK из Android
+Studio (см. `docs/WORKSPACES.md` §6.3).
 
 ### 6.2 Установить
 
-```
-adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+Сначала телефон должен быть виден компьютеру:
+
+```powershell
+adb devices
 ```
 
-Телефон в режиме разработки, `adb` из `platform-tools`. Через файловый
-менеджер тоже можно, но тогда нужно разрешение «устанавливать из этого
-источника».
+Пустой список или `no devices/emulators found` — это не ошибка сборки:
+включите «Для разработчиков» → «Отладка по USB», подключите кабель и
+подтвердите запрос на телефоне. `adb` не входит в PATH по умолчанию:
+на Windows он лежит в `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`.
+
+```powershell
+cd C:\corvex-android\android
+adb install -r app\build\outputs\apk\debug\app-debug.apk
+```
+
+Через файловый менеджер тоже можно, но тогда нужно разрешение
+«устанавливать из этого источника».
 
 ### 6.3 Проверить, что встал новый APK
 
