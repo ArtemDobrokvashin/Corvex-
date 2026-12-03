@@ -31,6 +31,7 @@ import {
   Send,
   Settings2,
   ShieldCheck,
+  ShieldAlert,
   MailPlus,
   SlidersHorizontal,
   Users,
@@ -44,6 +45,7 @@ import {
 import { demoFolders, demoMails, DemoMail } from '../../api/demoData';
 import { externalMailApi, ExternalMailAccount } from '../../api/externalMailApi';
 import { contactsApi } from '../../api/contactsApi';
+import { checkSender, domainWarningText, unfamiliarText } from './senderTrust';
 import { onboardingApi, type OnboardingView } from '../../api/onboardingApi';
 import { formatBytes } from '../../api/driveApi';
 import { ApiError } from '../../api/httpClient';
@@ -353,6 +355,10 @@ export default function MailPage() {
   const [composeDraft, setComposeDraft] = useState<ComposeDraft | null>(null);
   const [contactsOpen, setContactsOpen] = useState(false);
   const [contactEmails, setContactEmails] = useState<string[]>([]);
+  // Книга загружена — и, возможно, пуста. Пустая книга это «нет в контактах»,
+  // а не «неизвестно»: без отдельного флага новый пользователь не увидел бы
+  // пометку «незнакомый» никогда, потому что в книге у него пусто.
+  const [contactsLoaded, setContactsLoaded] = useState(false);
   const [migrationOpen, setMigrationOpen] = useState(false);
   const [oauthReturn, setOauthReturn] = useState<
     { id: string; provider: 'GOOGLE' | 'MICROSOFT'; email: string } | null
@@ -396,7 +402,11 @@ export default function MailPage() {
     if (demoMode) return;
     let cancelled = false;
     contactsApi.list('', 1000)
-      .then((items) => { if (!cancelled) setContactEmails(items.map((item) => item.email)); })
+      .then((items) => {
+        if (cancelled) return;
+        setContactEmails(items.map((item) => item.email));
+        setContactsLoaded(true);
+      })
       .catch(() => undefined);
     return () => { cancelled = true; };
   }, [demoMode]);
@@ -826,6 +836,32 @@ export default function MailPage() {
     addedContactEmails.some((item) => item.toLowerCase() === activeSenderEmail.toLowerCase())
     || contactEmails.some((item) => item.toLowerCase() === activeSenderEmail.toLowerCase())
   );
+
+  // Проверка отправителя: поддельный домен и «незнакомый».
+  //
+  // `seenSenders` — только текущее окно папки. Это не «вся история»: письмо
+  // могло быть год назад, а в окно не попасть. Поэтому наружу уходит текст
+  // «не встречался в этой папке», а не «новый контакт» — иначе предупреждение
+  // врало бы на каждом втором письме, и его перестали бы читать.
+  const senderCheck = useMemo(() => {
+    if (!active) return null;
+    // Открытое письмо в набор не входит: иначе его отправитель «уже
+    // встречался» в силу того, что письмо есть в списке, и пометка не
+    // появилась бы никогда — особенно когда писем в папке одно.
+    const seen = mails
+      .filter((mail) => mail.id !== (active?.id ?? ''))
+      .map((mail) => emailFromHeader(mail.from))
+      .filter(Boolean);
+    const inContacts = activeSenderEmail === ''
+      ? null
+      : contactEmails.some((email) => email.toLowerCase() === activeSenderEmail.toLowerCase())
+        || addedContactEmails.some((email) => email.toLowerCase() === activeSenderEmail.toLowerCase());
+    // Неизвестность — это ошибка загрузки книги, а не пустая книга.
+    return checkSender(active.from, { seenSenders: seen, inContacts: contactsLoaded ? inContacts : null });
+  }, [active, mails, contactEmails, contactsLoaded, addedContactEmails, activeSenderEmail]);
+
+  const senderDomainWarning = senderCheck ? domainWarningText(senderCheck.domain) : null;
+  const senderUnfamiliar = senderCheck?.unfamiliar ?? false;
 
   // Calendar events linked to active email
   const linkedCalendarEvents = useMemo(
@@ -3204,10 +3240,45 @@ export default function MailPage() {
                 </div>
               )}
 
+              {/* Поддельный домен — выше всего остального в шапке письма:
+                  человек читает адрес первым, и предупреждение должно быть
+                  на его пути, а не в конце страницы. Только для домена:
+                  «незнакомый отправитель» — повод присмотреться, а не
+                  повод не отвечать. */}
+              {senderDomainWarning && (
+                <div
+                  data-sender-warning="domain"
+                  role="alert"
+                  className="mt-5 flex items-start gap-2 rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#991B1B]"
+                >
+                  <ShieldAlert size={15} className="mt-0.5 shrink-0" />
+                  <span>
+                    <span className="font-semibold">{t('Подозрительный домен отправителя.')}</span>{' '}
+                    {t(senderDomainWarning)}
+                    {' '}
+                    {t('Не отвечайте и не переходите по ссылкам, пока не проверите адрес другим способом.')}
+                  </span>
+                </div>
+              )}
+
               <div className="mt-5 flex items-start gap-3 border-b border-line pb-5">
                 <Avatar name={active.from} size={40} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[14px] font-semibold text-ink">{cleanPersonName(active.from)}</div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate text-[14px] font-semibold text-ink">{cleanPersonName(active.from)}</span>
+                    {/* Пометка стоит рядом с именем, а не вместо него: человек
+                        должен видеть и имя, и то, что отправитель незнаком. */}
+                    {senderUnfamiliar && (
+                      <span
+                        data-sender-warning="unfamiliar"
+                        title={t(unfamiliarText())}
+                        className="inline-flex shrink-0 items-center gap-1 rounded border border-[#FCD34D] bg-[#FFFBEB] px-1.5 py-0.5 text-[10px] font-medium text-[#92400E]"
+                      >
+                        <ShieldAlert size={10} />
+                        {t('Незнакомый')}
+                      </span>
+                    )}
+                  </div>
                   <div
                     className="mt-0.5 truncate text-xs text-muted"
                     title={`${t('Кому')}: ${recipientText}${ccText ? ` · ${t('Копия')}: ${ccText}` : ''}`}

@@ -1589,6 +1589,16 @@ const EN: Record<string, string> = {
   'Полный список сочетаний. Справка также открывается клавишей «?».': 'The full list of shortcuts. This help also opens with the “?” key.',
   'В контактах': 'In contacts',
   'Отправитель уже в адресной книге': 'The sender is already in the address book',
+  'Подозрительный домен отправителя.': 'Suspicious sender domain.',
+  'Не отвечайте и не переходите по ссылкам, пока не проверите адрес другим способом.':
+    'Do not reply or follow links until you verify the address another way.',
+  'Незнакомый': 'Unknown sender',
+  'В адресе отправителя перемешаны латинские и другие буквы — так подделывают известные домены':
+    'The sender address mixes Latin and other letters — that is how well-known domains are spoofed',
+  'Домен отправителя похож на mail.ru, но не совпадает с ним':
+    'The sender domain looks like mail.ru but does not match it',
+  'Отправителя нет в контактах и он не встречался в загруженных письмах этой папки':
+    'The sender is not in contacts and did not appear in the loaded messages of this folder',
   'Понятно': 'Got it',
   'Работают, когда курсор не в поле ввода. Кириллица поддерживается: J = О, K = Л.':
     'They work while the cursor is outside an input. Cyrillic layouts work too: J = О, K = Л.',
