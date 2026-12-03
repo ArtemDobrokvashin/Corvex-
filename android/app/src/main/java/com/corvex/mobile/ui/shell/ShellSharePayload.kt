@@ -1,7 +1,5 @@
 package com.corvex.mobile.ui.shell
 
-import android.net.Uri
-
 /**
  * Данные для передачи присланных файлов в страницу.
  *
@@ -39,9 +37,17 @@ object ShellSharePayload {
         return ShellShare.payload(safe.map { it.first }, resolved)
     }
 
-    /** Имя по адресу: сегмент пути, если он похож на имя файла, иначе «файл». */
+    /**
+     * Имя по адресу: последний сегмент, если он похож на имя файла.
+     *
+     * <p>Разбор строкой, а не через `android.net.Uri`: этот объект — часть
+     * Android SDK, и в JVM-тестах его методы — заглушки, которые бросают
+     * `RuntimeException: Method not mocked`. Именно так этот файл и уронил
+     * пять тестов на машине. Логика чистая, значит и зависимость ей не нужна:
+     * `content://media/downloads/Договор.pdf` → `Договор.pdf`.</p>
+     */
     private fun fallbackName(uri: String): String {
-        val segment = Uri.parse(uri).lastPathSegment?.substringAfterLast('/').orEmpty()
+        val segment = uri.substringAfterLast('/').substringBefore('?').substringBefore('#')
         return if (segment.contains('.') && segment.length > 1) segment else FALLBACK_NAME
     }
 

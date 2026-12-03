@@ -108,15 +108,39 @@ class ShellDownloadBridgeTest {
     fun `превышение предела не сохраняет обрезанный файл`() {
         val bridge = bridge()
         bridge.begin("huge.bin", "application/octet-stream")
-        // 3 куска по 48 байт при пределе 64: третий не влезает.
+        // 2 куска по 48 байт при пределе 64: второй уже не влезает.
         val chunk = Base64.getEncoder().encodeToString(ByteArray(48))
-        bridge.chunk(chunk)
         bridge.chunk(chunk)
         bridge.chunk(chunk)
         bridge.finish()
 
         assertTrue(saved.isEmpty())
         assertTrue(failures.any { it.contains("больше") })
+        // Раньше после отказа принимался следующий кусок, и finish() сохранял
+        // файл, начатый с середины. Проверяем, что куски после отказа мертвы.
+        bridge.chunk(chunk)
+        bridge.finish()
+        assertTrue(saved.isEmpty())
+        // Причина сообщается один раз, а не на каждый кусок и не на finish().
+        assertEquals(1, failures.size)
+    }
+
+    @Test
+    fun `новая загрузка после отказа снова работает`() {
+        val bridge = bridge()
+        val chunk = Base64.getEncoder().encodeToString(ByteArray(48))
+        bridge.begin("huge.bin", "application/octet-stream")
+        bridge.chunk(chunk)
+        bridge.chunk(chunk)
+        assertTrue(failures.isNotEmpty())
+
+        // Человек нажал «Скачать» второй раз на нормальном файле.
+        bridge.begin("ok.txt", "text/plain")
+        bridge.chunk(Base64.getEncoder().encodeToString("ok".toByteArray()))
+        bridge.finish()
+
+        assertEquals(1, saved.size)
+        assertEquals("ok.txt", saved[0].name)
     }
 
     @Test

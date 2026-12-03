@@ -50,6 +50,28 @@ class KotlinTypeTest(unittest.TestCase):
             if '.toSet()' not in line:
                 self.fail(f'getStringSet без toSet(): {line.strip()}')
 
+    def test_pure_logic_has_no_android_imports(self):
+        # `android.net.Uri` и ему подобные в JVM-тестах — заглушки, которые
+        # бросают «Method not mocked». Пять тестов ShellSharePayload упали
+        # именно так. Чистая логика обязана обходиться без Android SDK.
+        payload = read(SHELL / 'ui' / 'shell' / 'ShellSharePayload.kt')
+        self.assertNotIn('import android.', payload,
+                         'чистая логика тянет Android SDK — её не проверить в JVM')
+
+    def test_rejected_download_is_not_resumed(self):
+        # Отказ по пределу раньше ничего не останавливал: буфер сбрасывался,
+        # следующие куски принимались, и finish() сохранял файл с середины.
+        # Человек получал битый файл вместо ошибки.
+        bridge = read(SHELL / 'ui' / 'shell' / 'WebShellBridge.kt')
+        self.assertIn('private var rejected', bridge)
+        self.assertGreaterEqual(bridge.count('if (rejected)'), 2,
+                                'нет раннего выхода ни в chunk(), ни в finish()')
+        self.assertIn('private fun reject(', bridge)
+        # Сообщение о пределе осмысленно и при тестовом пределе: «0 МиБ»
+        # в тесте — это не сообщение, а шум.
+        self.assertIn('private fun limitMessage()', bridge)
+        self.assertIn('байт', bridge)
+
     def test_display_name_returns_nullable(self):
         # Если сигнатура изменится на `String`, схлопывание null станет
         # лишним — и это надо заметить здесь, а не в первом падении сборки.
