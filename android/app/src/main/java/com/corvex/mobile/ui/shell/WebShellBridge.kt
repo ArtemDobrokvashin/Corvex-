@@ -96,6 +96,16 @@ class ShellDownloadBridge(
     private var mime: String = "application/octet-stream"
     private val buffer = java.io.ByteArrayOutputStream()
 
+    /**
+     * Загрузка уже отвергнута (превышен предел или битые данные).
+     *
+     * <p>Без этого флага отказ ничего не останавливал: буфер сбрасывался, а
+     * следующие куски принимались заново, и `finish()` записывал файл,
+     * начатый с середины. То есть человек получал не ошибку, а битый файл —
+     * хуже, чем отказ.</p>
+     */
+    private var rejected: Boolean = false
+
     /** Начать новую загрузку; недописанная предыдущая молча сбрасывается. */
     @Synchronized
     @JavascriptInterface
@@ -103,6 +113,7 @@ class ShellDownloadBridge(
         name = ShellDownloads.sanitizeFileName(fileName)
         mime = mimeType ?: "application/octet-stream"
         buffer.reset()
+        rejected = false
     }
 
     /**
@@ -117,23 +128,43 @@ class ShellDownloadBridge(
         if (base64.isNullOrEmpty()) {
             return
         }
+        // После отказа загрузка мертва до следующего begin: иначе куски
+        // склеятся заново с середины файла.
+        if (rejected) {
+            return
+        }
         if (buffer.size() + ShellDownloads.byteLengthOfBase64(base64) > maxBytes) {
-            buffer.reset()
-            onFailed("файл больше ${maxBytes / (1024 * 1024)} МиБ")
+            reject(limitMessage())
             return
         }
         try {
             buffer.write(decode(base64))
         } catch (e: IllegalArgumentException) {
-            buffer.reset()
-            onFailed("повреждённые данные файла")
+            reject("повреждённые данные файла")
         }
     }
+
+    /** Отказ: буфер выброшен, дальнейшие куски игнорируются. */
+    private fun reject(reason: String) {
+        buffer.reset()
+        rejected = true
+        onFailed(reason)
+    }
+
+    /** Предел в человеческом виде: для тестового предела «0 МиБ» бессмысленно. */
+    private fun limitMessage(): String =
+        if (maxBytes >= 1024 * 1024) "файл больше ${maxBytes / (1024 * 1024)} МиБ"
+        else "файл больше ${maxBytes / 1024} КБ (${maxBytes} байт)"
 
     /** Записать накопленное. Вызывается один раз на загрузку. */
     @Synchronized
     @JavascriptInterface
     fun finish() {
+        // Причина отказа уже сообщена — второй раз не повторяем.
+        if (rejected) {
+            buffer.reset()
+            return
+        }
         // toByteArray() копирует буфер, поэтому сброс безопасен. Первая
         // копия неизбежна: байты надо отдать наружу.
         val bytes = buffer.toByteArray()
