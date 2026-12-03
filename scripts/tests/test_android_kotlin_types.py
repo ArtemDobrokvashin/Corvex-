@@ -72,6 +72,17 @@ class KotlinTypeTest(unittest.TestCase):
         self.assertIn('private fun limitMessage()', bridge)
         self.assertIn('байт', bridge)
 
+    def test_concat_test_uses_its_own_limit(self):
+        # Тест «файл собирается из нескольких кусков» однажды упал, потому что
+        # собирал 4000 байт при пределе 64: он проверял не склейку, а отказ.
+        # Предел в тесте должен быть заведомо больше объёма файла.
+        test = read(ROOT / 'android' / 'app' / 'src' / 'test' / 'java' / 'com' /
+                    'corvex' / 'mobile' / 'ui' / 'shell' / 'ShellDownloadBridgeTest.kt')
+        block = test[test.index('файл собирается из нескольких кусков'):]
+        block = block[:block.index('assertTrue(failures.isEmpty())')]
+        self.assertIn('bridge(maxBytes =', block,
+                      'тест склейки обязан задавать свой предел')
+
     def test_display_name_returns_nullable(self):
         # Если сигнатура изменится на `String`, схлопывание null станет
         # лишним — и это надо заметить здесь, а не в первом падении сборки.
