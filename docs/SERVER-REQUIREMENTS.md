@@ -19,8 +19,9 @@ Elasticsearch, SpamAssassin, ClamAV) и сертификате Let's Encrypt.
 | Диск данных | 100 ГБ SSD — почта, базы, поисковый индекс, файлы |
 | Тип диска | только SSD |
 | Резервные копии | отдельный носитель 100–200 ГБ: внешний диск, NAS или сетевая папка |
-| ОС | Windows Server 2019/2022 **или** Ubuntu Server 24.04 LTS |
-| Лицензии | Windows Server — существующая корпоративная; остальное бесплатно |
+| ОС | **Ubuntu Server 24.04 LTS** (рекомендуется) или Windows Server 2019/2022 с Linux-VM |
+| Лицензии | не нужны на Ubuntu; Windows Server — существующая корпоративная |
+| Какую именно Ubuntu ставить | [`UBUNTU.md`](UBUNTU.md) §0: версия, тип установки, LVM, LUKS |
 
 Распределение памяти при 16 ГБ: Elasticsearch ~2,5 ГБ, PostgreSQL ~2 ГБ, ClamAV 2–3 ГБ,
 остальное — 12 Java-сервисов, RabbitMQ, Redis, шлюз и frontend. На 8 ГБ контейнеры падают
