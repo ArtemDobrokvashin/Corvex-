@@ -17,7 +17,13 @@ import java.util.Base64
  */
 class ShellDownloadBridgeTest {
 
-    /** Маленький предел вместо 26 МиБ: проверяется поведение, не объём. */
+    /**
+     * Предел по умолчанию — маленький вместо 26 МиБ: проверяется поведение,
+     * не объём.
+     *
+     * <p>Отдельной константой, а не `const`: тест склейки кусков создаёт свой
+     * мост с большим пределом — иначе он проверял бы не склейку, а отказ.</p>
+     */
     private val LIMIT = 64
 
     private val saved = mutableListOf<ShellDownloadBridge.PendingFile>()
@@ -26,19 +32,23 @@ class ShellDownloadBridgeTest {
     private val urls = mutableListOf<Pair<String, String>>()
     private val unsupported = mutableListOf<String>()
 
-    private fun bridge() = ShellDownloadBridge(
+    private fun bridge(maxBytes: Int = LIMIT) = ShellDownloadBridge(
         save = { saved.add(it) },
         onFailed = { failures.add(it) },
         // android.util.Base64 в JVM — заглушка; логика от декодера не зависит.
         decode = { java.util.Base64.getDecoder().decode(it) },
-        maxBytes = LIMIT,
+        maxBytes = maxBytes,
         onDownloadUrl = { url, name -> urls.add(url to name) },
         onUnsupported = { kind -> unsupported.add(kind) }
     )
 
     @Test
     fun `файл собирается из нескольких кусков`() {
-        val bridge = bridge()
+        // Предел здесь не про отказ, а про склейку: файл в 4000 байт при
+        // пределе 64 отвергался бы на первом же куске, и тест проверял бы
+        // не то, что заявлено. Предел считается по длине base64, поэтому
+        // берём заведомо больше с запасом.
+        val bridge = bridge(maxBytes = 64 * 1024)
         val bytes = ByteArray(4000) { (it % 256).toByte() }
         val encoded = Base64.getEncoder().encodeToString(bytes)
 
