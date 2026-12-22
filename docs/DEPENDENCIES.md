@@ -39,15 +39,15 @@
 |---|---|
 | Node.js `engines` | `^22.22.2 \|\| ^24.15.0 \|\| >=26.0.0`; npm `>=10` |
 | React / React DOM | **19.3.1 / 19.3.1** |
-| React Router DOM | **7.18.5** |
+| React Router DOM | **7.18.7** |
 | TypeScript / Vite / Vitest | **7.0.2 / 8.3.5 / 5.0.5** |
 | Autoprefixer / PostCSS | **10.6.2 / 8.5.32** |
 | jsdom | **30.1.3** |
 | Tailwind CSS | **3.4.19** |
 | `@vitejs/plugin-legacy` / `@babel/core` | **8.2.3 / 7.29.7** |
 | Zustand | **5.1.0** |
-| Lucide React | **1.72.0** (переход на 2.x — отдельная major-миграция) |
-| Marked / DOMPurify | **18.2.0 / 3.4.17** |
+| Lucide React | **1.89.0** (переход на 2.x — отдельная major-миграция) |
+| Marked / DOMPurify | **18.4.1 / 3.5.1** | DOMPurify 3.5.x закрывает GHSA-qm7q-q8h9-jg8q и GHSA-hrxw-jjj6-2g2j (байпас `SAFE_FOR_TEMPLATES`); `<=3.4.18` имел high-адвизори — из-за них `npm audit` падал у зависимых PR |
 
 Осознанные исключения:
 
@@ -62,21 +62,22 @@
 |---|---|
 | PostgreSQL | `postgres:16-alpine` |
 | Redis | `redis:7-alpine` |
-| RabbitMQ | `rabbitmq:4.3.7-management-alpine` |
-| Elasticsearch | `docker.elastic.co/elasticsearch/elasticsearch:8.19.25` |
+| RabbitMQ | `rabbitmq:4.3.8-management-alpine` |
+| Elasticsearch | `docker.elastic.co/elasticsearch/elasticsearch:8.19.26` |
 | SpamAssassin | `grepular/spamassassin:4.0.1-5` (community-образ, официального Apache нет) |
-| ClamAV | `clamav/clamav:1.5.4` |
+| ClamAV | `clamav/clamav:1.5.5` |
 | nginx | `nginx:1.31-alpine` |
-| Prometheus | `prom/prometheus:v3.16.0` |
-| Alertmanager | `prom/alertmanager:v0.35.0` |
-| Grafana | `grafana/grafana:13.3.1` |
-| Loki / Promtail | `grafana/loki:3.7.9` / `grafana/promtail:3.6.11` (до миграции на Alloy) |
+| Prometheus | `prom/prometheus:v3.17.0` |
+| Alertmanager | `prom/alertmanager:v0.35.1` |
+| Grafana | `grafana/grafana:13.4.0` |
+| Loki / Promtail | `grafana/loki:3.7.11` / `grafana/promtail:3.6.11` (до миграции на Alloy) |
 | External alert relay | `python:3.13-alpine`, только stdlib, non-root UID 10001 |
 
-**RabbitMQ 4.4 намеренно не включён.** Прямой переход с 4.3.6 в образе 4.4 одновременно
+**RabbitMQ 4.4 намеренно не включён.** Прямой переход с 4.3.x в образе 4.4 одновременно
 меняет RabbitMQ и Erlang/OTP 27→29; release notes рекомендуют сначала 4.3.7+. Кроме того,
 новые classic-queue v2 файлы 4.4 нельзя откатить на 4.3.x с тем же томом. Нужен отдельный
-апгрейд с бэкапом, проверкой очередей/DLQ/restart и планом отката.
+апгрейд с бэкапом, проверкой очередей/DLQ/restart и планом отката. Версия 4.3.8 —
+внутри рекомендованной линии 4.3.7+.
 
 **Promtail** — временный агент: он EOL, замена на Grafana Alloy входит в G4.
 
