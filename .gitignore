@@ -42,3 +42,6 @@ android/app/build/
 # Corvex Enterprise — отдельный приватный репозиторий с собственной лицензией
 # (LICENSE-COMMERCIAL.md в нём); в Apache-2.0 дерево ядра он не входит.
 /corvex-enterprise/
+
+# Виртуальное окружение Python (локальные инструменты проверки) — не часть проекта.
+.venv/
