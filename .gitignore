@@ -38,3 +38,7 @@ android/.kotlin/
 android/build/
 android/app/build/
 *.apk
+
+# Corvex Enterprise — отдельный приватный репозиторий с собственной лицензией
+# (LICENSE-COMMERCIAL.md в нём); в Apache-2.0 дерево ядра он не входит.
+/corvex-enterprise/

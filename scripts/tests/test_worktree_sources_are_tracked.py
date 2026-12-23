@@ -3,8 +3,15 @@
 Earlier sessions left whole features (owner-scoped drafts) untracked, so a
 snapshot could have discarded them silently. This test fails when a source file
 exists on disk but no tracked index knows about it.
+
+An embedded git repository (a directory that contains `.git`) is a separate
+project with its own index — its files are tracked by *its* git, so the walk
+prunes it. That is how a local checkout of another repository (for example the
+commercial `corvex-enterprise` package) can live inside the workspace without
+either breaking this guard or being swallowed by the open-source tree.
 """
 from pathlib import Path
+import os
 import subprocess
 import unittest
 
@@ -32,15 +39,23 @@ class WorktreeSourcesTrackedTest(unittest.TestCase):
             self.skipTest('not a git worktree')
         tracked = {line for line in _git('ls-files').splitlines() if line}
         missing = []
-        for path in ROOT.rglob('*'):
-            if not path.is_file() or path.suffix not in SUFFIXES:
+        for dirpath, dirnames, filenames in os.walk(ROOT, topdown=True):
+            current = Path(dirpath)
+            if current != ROOT and ('.git' in dirnames or '.git' in filenames):
+                # Вложенный репозиторий: у него свой git и свой учёт файлов.
+                dirnames[:] = []
                 continue
-            relative = path.relative_to(ROOT)
-            if any(part in SKIP_DIRS for part in relative.parts):
-                continue
-            name = relative.as_posix()
-            if name not in tracked:
-                missing.append(name)
+            dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+            for name in filenames:
+                path = current / name
+                if path.suffix not in SUFFIXES:
+                    continue
+                relative = path.relative_to(ROOT)
+                if any(part in SKIP_DIRS for part in relative.parts):
+                    continue
+                name_posix = relative.as_posix()
+                if name_posix not in tracked:
+                    missing.append(name_posix)
         self.assertEqual([], sorted(missing),
                          'Source files exist on disk but are not tracked by git; commit them '
                          'or add an explicit ignore rule.')
